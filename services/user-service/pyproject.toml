@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "user-service"
 version = "1.2.0"
-description = "Good Neighbors user-service: accounts, login sessions and profiles (REQ-001)"
+description = "Photographer Website user-service: accounts, login sessions and profiles (REQ-001)"
 requires-python = ">=3.12"
 # argon2-cffi is approved by ADR-0004. Flask and Waitress are approved by ADR-0005 (web layer); versions are pinned.
 dependencies = [

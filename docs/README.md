@@ -1,4 +1,4 @@
-# Good Neighbors MVP Documentation
+# Photographer Website MVP Documentation
 
 Entry point for all project documentation. All documents are written in English.
 

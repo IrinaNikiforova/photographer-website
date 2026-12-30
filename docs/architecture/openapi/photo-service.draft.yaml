@@ -5,7 +5,7 @@
 # ===========================================================================
 openapi: 3.0.3
 info:
-  title: Good Neighbors photo-service API - DRAFT (not approved)
+  title: Photographer Website photo-service API - DRAFT (not approved)
   version: 0.1.0-draft
   description: |
     DRAFT, NOT APPROVED. REST API of the photo-service (REQ-002, Photo Sharing).

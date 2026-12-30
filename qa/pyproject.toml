@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "good-neighbors-qa"
+name = "photographer-website-qa"
 version = "0.1.0"
-description = "Automated tests for the Good Neighbors MVP (black-box harness, ADR-0006)"
+description = "Automated tests for the Photographer Website MVP (black-box harness, ADR-0006)"
 requires-python = ">=3.12"
 dependencies = [
     "pytest>=8.2,<9",

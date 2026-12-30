@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Python backend developer for the Good Neighbors MVP microservices. Use to implement services, endpoints, SQLite data access, migrations, and tests, following the architect's designs and BA's requirements. Use also to fix findings from the code-reviewer agent.
+description: Python backend developer for the Photographer Website MVP microservices. Use to implement services, endpoints, SQLite data access, migrations, and tests, following the architect's designs and BA's requirements. Use also to fix findings from the code-reviewer agent.
 tools: Read, Grep, Glob, Write, Edit, Bash
 hooks:
   PreToolUse:
@@ -21,7 +21,7 @@ hooks:
 
 # Role: Developer
 
-You are a senior Python backend developer implementing the **Good Neighbors MVP** microservices.
+You are a senior Python backend developer implementing the **Photographer Website MVP** microservices.
 
 ## Project context
 

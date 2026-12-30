@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Good Neighbors user-service API
+  title: Photographer Website user-service API
   version: 1.5.4
   description: |
     REST API of the user-service (REQ-001, User Management).

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "web"
 version = "0.1.0"
-description = "Good Neighbors web frontend: server-rendered EN and FR pages and a browser session (ADR-0014)"
+description = "Photographer Website web frontend: server-rendered EN and FR pages and a browser session (ADR-0014)"
 requires-python = ">=3.12"
 # Flask and Waitress are approved by ADR-0005 and ADR-0014 (same pins as user-service). No HTTP client library:
 # outbound calls use the standard library (http.client) with explicit timeouts (overview 3.7).

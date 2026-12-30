@@ -1,6 +1,6 @@
 # web (public site and client area)
 
-Server-rendered EN and FR pages for the Good Neighbors MVP, with a server-side browser session. Design:
+Server-rendered EN and FR pages for the Photographer Website MVP, with a server-side browser session. Design:
 ADR-0014 (`docs/adr/0014-web-frontend-and-browser-session.md`), ADR-0015 (`docs/adr/0015-web-ci-and-harness.md`),
 `docs/architecture/frontend.md`, and REQ-004 (`docs/requirements/REQ-004-bilingual-web-interface.md`).
 

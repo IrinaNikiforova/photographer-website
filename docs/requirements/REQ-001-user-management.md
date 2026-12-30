@@ -6,7 +6,7 @@
 - Last updated: 2026-12-14
 
 ## Description
-The Good Neighbors MVP needs a registry of users. Every person who uses the platform has a user account with identifying details, a role that determines what they may do, and an account status that determines whether the account may be used. This requirement covers these user-management capabilities, in this order:
+The Photographer Website MVP needs a registry of users. Every person who uses the platform has a user account with identifying details, a role that determines what they may do, and an account status that determines whether the account may be used. This requirement covers these user-management capabilities, in this order:
 
 1. Create a user (self-registration by the person, and creation by an administrator).
 2. Get user details by user ID.

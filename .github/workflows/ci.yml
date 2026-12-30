@@ -1,4 +1,4 @@
-# CI pipeline for the Good Neighbors backend.
+# CI pipeline for the Photographer Website backend.
 # Defined by docs/adr/0013-ci-pipeline.md (Accepted 2026-12-10). Owner: qa-automation (ADR-0013, C9).
 #
 # Merge-blocking on pull requests: service-lint, service-test, openapi-lint, qa-lint, qa-smoke.

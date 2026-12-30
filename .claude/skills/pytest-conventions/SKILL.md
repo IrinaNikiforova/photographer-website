@@ -1,6 +1,6 @@
 ---
 name: pytest-conventions
-description: Use when writing or reviewing pytest tests in services/ or qa/ for the Good Neighbors MVP. Covers project layout, naming, markers (ac, tc, smoke, regression, api, ui, p0-p2), fixtures, isolation, time and waiting rules, Playwright usage, assertions, and what counts as a flaky test.
+description: Use when writing or reviewing pytest tests in services/ or qa/ for the Photographer Website MVP. Covers project layout, naming, markers (ac, tc, smoke, regression, api, ui, p0-p2), fixtures, isolation, time and waiting rules, Playwright usage, assertions, and what counts as a flaky test.
 ---
 
 # pytest conventions

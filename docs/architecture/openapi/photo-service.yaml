@@ -39,7 +39,7 @@
 # REQ-002 is still Draft in the requirements folder; open items are in the design, section 10.
 openapi: 3.0.3
 info:
-  title: Good Neighbors photo-service API
+  title: Photographer Website photo-service API
   version: 1.0.9
   description: |
     REST API of the photo-service (REQ-002, Photo Sharing). Accepted by owner 2026-12-01.

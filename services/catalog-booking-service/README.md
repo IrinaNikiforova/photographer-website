@@ -1,6 +1,6 @@
 # catalog-booking-service
 
-Packages (draft and published), availability slots and bookings for the Good Neighbors MVP (REQ-003).
+Packages (draft and published), availability slots and bookings for the Photographer Website MVP (REQ-003).
 
 - Contract: `docs/architecture/openapi/catalog-booking-service.yaml` (version 1.0.0). The contract is the source of truth.
 - Design: `docs/architecture/services/catalog-booking-service.md` (revision 2).

@@ -1,4 +1,4 @@
-# Good Neighbors MVP
+# Photographer Website MVP
 
 ## Language
 
@@ -8,7 +8,7 @@
 
 ## Project overview
 
-Backend for the Good Neighbors MVP, built as microservices.
+Backend for the Photographer Website MVP, built as microservices.
 
 - **Language:** Python 3.12+
 - **Architecture:** microservices. Each service owns its data and has its **own SQLite database file**. No service reads or writes another service's database.

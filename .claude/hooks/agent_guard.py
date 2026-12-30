@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard hooks for the Good Neighbors MVP subagents.
+"""Guard hooks for the Photographer Website MVP subagents.
 
 Invoked from the `hooks` field in each subagent's frontmatter:
 

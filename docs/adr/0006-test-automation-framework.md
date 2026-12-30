@@ -1,4 +1,4 @@
-# ADR-0006: Test automation framework for the Good Neighbors backend
+# ADR-0006: Test automation framework for the Photographer Website backend
 
 - Status: Accepted. Accepted by owner/user, 2026-11-16, as written, no changes.
 - Date: 2026-11-16

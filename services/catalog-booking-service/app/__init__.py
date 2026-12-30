@@ -1,1 +1,1 @@
-"""Good Neighbors catalog-booking-service: packages, availability slots and bookings (REQ-003)."""
+"""Photographer Website catalog-booking-service: packages, availability slots and bookings (REQ-003)."""

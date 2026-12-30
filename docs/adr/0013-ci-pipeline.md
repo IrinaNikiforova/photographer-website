@@ -1,4 +1,4 @@
-# ADR-0013: CI pipeline for the Good Neighbors backend
+# ADR-0013: CI pipeline for the Photographer Website backend
 
 - Status: Accepted — 2026-12-10, by the user, with the recommended option for each open item (see Open items)
 - Date: 2026-12-10

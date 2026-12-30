@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "photo-service"
 version = "0.1.0"
-description = "Good Neighbors photo-service: photos, selected users and likes (REQ-002)"
+description = "Photographer Website photo-service: photos, selected users and likes (REQ-002)"
 requires-python = ">=3.12"
 # Flask and Waitress are approved by ADR-0005 (web layer); versions are pinned, as in user-service.
 # Outbound calls to user-service use the standard library (http.client); no HTTP client dependency is added.

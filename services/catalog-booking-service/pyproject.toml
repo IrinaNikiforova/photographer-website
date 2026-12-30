@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "catalog-booking-service"
 version = "1.0.0"
-description = "Good Neighbors catalog-booking-service: packages, availability slots and bookings (REQ-003)"
+description = "Photographer Website catalog-booking-service: packages, availability slots and bookings (REQ-003)"
 requires-python = ">=3.12"
 # Flask and Waitress are approved by ADR-0005 (web layer); versions are pinned as in user-service.
 # No HTTP client library is added: user-service calls use the standard library (http.client) with explicit timeouts.

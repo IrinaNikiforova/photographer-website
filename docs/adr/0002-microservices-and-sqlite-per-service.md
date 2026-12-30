@@ -6,7 +6,7 @@
 
 ## Context
 
-The Good Neighbors MVP backend is split into services. The project owner has stated the following decisions directly. They were not yet recorded as a formal ADR, so this ADR records them and remains Proposed until the owner accepts it:
+The Photographer Website MVP backend is split into services. The project owner has stated the following decisions directly. They were not yet recorded as a formal ADR, so this ADR records them and remains Proposed until the owner accepts it:
 
 - The backend is built as microservices in Python 3.12+.
 - Each service owns its data and uses its own SQLite database file.

@@ -10,7 +10,7 @@
 # ===========================================================================
 openapi: 3.0.3
 info:
-  title: Good Neighbors user-service API - SUPPORT LOOKUP DRAFT (not approved)
+  title: Photographer Website user-service API - SUPPORT LOOKUP DRAFT (not approved)
   version: 1.2.0-draft
   description: |
     DRAFT, NOT APPROVED. Delta against user-service.yaml 1.1.0.

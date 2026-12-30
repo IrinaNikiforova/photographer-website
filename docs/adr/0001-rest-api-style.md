@@ -6,7 +6,7 @@
 
 ## Context
 
-The Good Neighbors MVP backend is built as a set of Python microservices, each with its own SQLite database. Services must expose APIs to client applications and call each other synchronously for the MVP scope. The team is small, the MVP must ship quickly, and the API surface is expected to be modest and resource-oriented (users, requests, offers and similar entities).
+The Photographer Website MVP backend is built as a set of Python microservices, each with its own SQLite database. Services must expose APIs to client applications and call each other synchronously for the MVP scope. The team is small, the MVP must ship quickly, and the API surface is expected to be modest and resource-oriented (users, requests, offers and similar entities).
 
 We need one consistent API style across all services so that contracts, tooling, error handling and testing are predictable. The choice affects every service contract, the developer and reviewer workflow, and how we document interfaces.
 

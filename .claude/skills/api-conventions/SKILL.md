@@ -1,6 +1,6 @@
 ---
 name: api-conventions
-description: Use when designing, implementing, reviewing or testing a REST endpoint in any Good Neighbors MVP service. Covers URI design, HTTP methods and status codes, JSON bodies, the common error format, versioning, headers, and the rules for unknown fields, malformed IDs and reserved paths.
+description: Use when designing, implementing, reviewing or testing a REST endpoint in any Photographer Website MVP service. Covers URI design, HTTP methods and status codes, JSON bodies, the common error format, versioning, headers, and the rules for unknown fields, malformed IDs and reserved paths.
 ---
 
 # API conventions

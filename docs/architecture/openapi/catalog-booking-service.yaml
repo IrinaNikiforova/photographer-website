@@ -5,7 +5,7 @@
 # REQ-003 is still Draft in the requirements folder; open items are in the design, section 10.
 openapi: 3.0.3
 info:
-  title: Good Neighbors catalog-booking-service API
+  title: Photographer Website catalog-booking-service API
   version: 1.0.1
   description: |
     REST API of the catalog-booking-service (REQ-003, Offer Packages). Accepted by owner 2026-12-01.

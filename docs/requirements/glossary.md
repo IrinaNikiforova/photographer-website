@@ -4,7 +4,7 @@ Terms used across requirements, ADRs, architecture and tests. Use these words ex
 
 | Term | Definition |
 |------|------------|
-| **User** | A person with an account in the Good Neighbors platform. Every user has one role, one account status and one set of personal details. |
+| **User** | A person with an account in the Photographer Website platform. Every user has one role, one account status and one set of personal details. |
 | **Account** | The stored record of a user, including identity fields, role, account status and system-set attributes. "Account" and "user record" mean the same thing in this glossary. |
 | **Requester** (caller) | The party making a request. It is either anonymous (no token) or holds a token that identifies it as a user with a role. |
 | **Role** | The single permission category of a user. Values: USER, ADMIN. Set by the system, not by the client at creation **[STATED, BR-5]**. |

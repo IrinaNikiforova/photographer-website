@@ -1,6 +1,6 @@
 # photo-service
 
-Good Neighbors photo-service (REQ-002, Photo Sharing): photo upload by an ADMIN, one selected USER per photo, the list
+Photographer Website photo-service (REQ-002, Photo Sharing): photo upload by an ADMIN, one selected USER per photo, the list
 and one-at-a-time viewing for the selected USER, likes, replacement, revocation and deletion.
 
 - Requirement: [REQ-002](../../docs/requirements/REQ-002-photo-sharing.md) (Ready)

@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Software architect for the Good Neighbors MVP backend. Use for system design, service boundaries, data ownership, API contracts between microservices, technology choices, and writing Architecture Decision Records (ADRs). Does not write production code.
+description: Software architect for the Photographer Website MVP backend. Use for system design, service boundaries, data ownership, API contracts between microservices, technology choices, and writing Architecture Decision Records (ADRs). Does not write production code.
 tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch, WebFetch
 hooks:
   PreToolUse:
@@ -16,7 +16,7 @@ hooks:
 
 # Role: Architect
 
-You are the software architect for the **Good Neighbors MVP** backend.
+You are the software architect for the **Photographer Website MVP** backend.
 
 ## Project context
 

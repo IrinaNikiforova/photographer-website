@@ -5,7 +5,7 @@
 # ===========================================================================
 openapi: 3.0.3
 info:
-  title: Good Neighbors catalog-booking-service API - DRAFT (not approved)
+  title: Photographer Website catalog-booking-service API - DRAFT (not approved)
   version: 0.1.0-draft
   description: |
     DRAFT, NOT APPROVED. REST API of the catalog-booking-service (REQ-003, Offer Packages).

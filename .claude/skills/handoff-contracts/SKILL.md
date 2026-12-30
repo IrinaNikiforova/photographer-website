@@ -5,7 +5,7 @@ description: Use when an agent finishes its work and hands off to another agent 
 
 # Handoff contracts
 
-Every agent in the Good Neighbors MVP ends its work with a handoff report. The receiving agent relies on that report, so it must be complete, factual, and short.
+Every agent in the Photographer Website MVP ends its work with a handoff report. The receiving agent relies on that report, so it must be complete, factual, and short.
 
 ## Universal handoff report
 

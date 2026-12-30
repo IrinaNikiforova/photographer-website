@@ -1,6 +1,6 @@
 # user-service
 
-Good Neighbors user-service (REQ-001, User Management): user accounts, login sessions (opaque bearer tokens),
+Photographer Website user-service (REQ-001, User Management): user accounts, login sessions (opaque bearer tokens),
 profile read and update, password change, admin account deletion, the ADMIN exact e-mail lookup and the seeded
 admin account.
 
