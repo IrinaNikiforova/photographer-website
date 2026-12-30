@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photo-service"
+version = "0.1.0"
+description = "Good Neighbors photo-service: photos, selected users and likes (REQ-002)"
+requires-python = ">=3.12"
+# Flask and Waitress are approved by ADR-0005 (web layer); versions are pinned, as in user-service.
+# Outbound calls to user-service use the standard library (http.client); no HTTP client dependency is added.
+dependencies = [
+    "flask==3.1.3",
+    "waitress==3.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "types-waitress==3.0.1.20260724",  # type stubs for mypy strict; Waitress ships none
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+faulthandler_timeout = 120  # dump all thread stacks if a test hangs for 2 minutes
+markers = [
+    "ac(*ids): traceability marker; the REQ-002 acceptance criteria or business rules the test covers",
+]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S105", "S106"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app"]

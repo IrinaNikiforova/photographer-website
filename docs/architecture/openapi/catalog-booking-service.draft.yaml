@@ -1,0 +1,726 @@
+# ===========================================================================
+# SUPERSEDED on 2026-12-01 by catalog-booking-service.yaml (accepted contract). Kept for history; do not implement from this file.
+# Proposed by the architect on 2026-12-01 for REQ-003 (Draft).
+# Design: docs/architecture/services/catalog-booking-service.md. Decisions: ADR-0007 (Proposed).
+# ===========================================================================
+openapi: 3.0.3
+info:
+  title: Good Neighbors catalog-booking-service API - DRAFT (not approved)
+  version: 0.1.0-draft
+  description: |
+    DRAFT, NOT APPROVED. REST API of the catalog-booking-service (REQ-003, Offer Packages).
+    Conventions: docs/architecture/overview.md. Only the confirmed status code set is used:
+    200, 201, 400, 401, 403, 404, 405, 409, 415, 500, 503 (OQ-037). There is no 204 and no 413.
+    Money is a decimal string in CAD with up to 4 decimal places (never a float). Timestamps are UTC with Z.
+    Tokens are validated by calling GET /api/v1/users/me on user-service (ADR-0007). Requests without a token
+    are served only for public package reads, and do not call user-service.
+    Unknown fields in a request body are ignored. A malformed ID is 404 for every role, after authentication.
+    The 13% tax (REQ-003 BR-12) is not in any response until OQ-087 is answered.
+servers:
+  - url: http://localhost:8003
+    description: Local development (proposed port)
+security:
+  - bearerAuth: []
+tags:
+  - name: Packages
+  - name: Availability
+  - name: Bookings
+  - name: System
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      security: []
+      summary: Health check (ASSUMPTION, as in user-service)
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/packages:
+    get:
+      tags: [Packages]
+      operationId: listPackages
+      security:
+        - {}
+        - bearerAuth: []
+      summary: List packages (public; no token needed)
+      description: |
+        Without a token: PUBLISHED packages only (BR-8, AC-16). With a token: USER and ADMIN see PUBLISHED packages
+        (AC-6); an ADMIN also sees DRAFT packages [ASSUMPTION, OQ-084 d]. A BLOCKED user with a token gets 401 (AC-31).
+        Pagination: cursor, limit default 20, max 100 [ASSUMPTION, overview 3.6].
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page of packages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Packages]
+      operationId: createPackage
+      summary: Create a package (ADMIN only)
+      description: |
+        Required: name, description, priceCad, durationHours, durationMinutes (BR-5, AC-4).
+        Default state DRAFT (BR-19). A USER token gets 403 (AC-5). Discount and range rules: section 5 of the design.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageCreateRequest'
+      responses:
+        '201':
+          description: Created (AC-1, AC-14).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/packages/{packageId}:
+    parameters:
+      - $ref: '#/components/parameters/PackageId'
+    get:
+      tags: [Packages]
+      operationId: getPackage
+      security:
+        - {}
+        - bearerAuth: []
+      summary: View one package
+      description: A DRAFT package is 404 PACKAGE_NOT_FOUND for every caller except an ADMIN [ASSUMPTION, OQ-084 d].
+      responses:
+        '200':
+          description: The package.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PackageNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Packages]
+      operationId: updatePackage
+      summary: Edit a package, or change its state (ADMIN only)
+      description: |
+        Partial update. state may change between DRAFT and PUBLISHED [ASSUMPTION, OQ-084 a, b]. Existing bookings
+        are not changed (BR-11, AC-11). A USER gets 403 (AC-25).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageUpdateRequest'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PackageNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Packages]
+      operationId: deletePackage
+      summary: Delete a package (ADMIN only)
+      description: Existing bookings keep their snapshot and lose the package link (BR-11). A USER gets 403 (AC-25).
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PackageNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/availability:
+    get:
+      tags: [Availability]
+      operationId: listAvailableSlots
+      summary: Available start times on one day (BR-15)
+      description: |
+        Token required. Returns available slots only. The slot grid is a placeholder until OQ-085 is answered:
+        time zone, opening hours and step come from configuration. A slot is unavailable when it overlaps an
+        ACTIVE booking [ASSUMPTION, OQ-085].
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: packageId
+          in: query
+          required: false
+          description: Optional. Its duration sets the slot length. Without it, the default slot length is used.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Available slots.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityDay'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/bookings:
+    post:
+      tags: [Bookings]
+      operationId: createBooking
+      summary: Create a booking (choose a package, or book without one)
+      description: |
+        USER: for self, with an available slot (AC-7, AC-28). A BLOCKED USER gets 401 (AC-8).
+        ADMIN: for self, or for a predefined user with userId (BR-16, AC-20, AC-24). An unknown userId is 400 UNKNOWN_USER.
+        A USER who sends another userId gets 403 (AC-23 pattern).
+        A slot that is not on the grid is 400 NOT_A_SLOT. A slot that is taken is 409 SLOT_UNAVAILABLE (AC-27, Proposed).
+        Each choice creates a separate booking (BR-18, AC-9).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreateRequest'
+      responses:
+        '201':
+          description: Booking created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/SlotUnavailable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      tags: [Bookings]
+      operationId: getBooking
+      summary: Read a booking (the booking's user or an ADMIN)
+      description: A well-formed ID of another USER's booking gets 403, whether or not it exists. A malformed ID is 404 for every role.
+      responses:
+        '200':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/BookingNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Bookings]
+      operationId: updateBooking
+      summary: Change the date and time of a booking (the booking's user or an ADMIN)
+      description: |
+        Date and time only [ASSUMPTION, OQ-070]. The new slot must be available, ignoring this booking (AC-22).
+        A CANCELLED booking gets 409 BOOKING_NOT_CHANGEABLE. Another USER gets 403 (AC-23).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingUpdateRequest'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/BookingNotFound'
+        '409':
+          $ref: '#/components/responses/SlotUnavailable'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/bookings/{bookingId}/cancellation:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      tags: [Bookings]
+      operationId: cancelBooking
+      summary: Cancel a booking (the booking's user or an ADMIN)
+      description: |
+        Sets status to CANCELLED. The booking is kept and its slot is freed [PROPOSAL, OQ-086 a, b]. Idempotent: a
+        second call returns 200 with the same booking. No time limit yet [OQ-086 c]. Another USER gets 403 (AC-30).
+      responses:
+        '200':
+          description: Cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/BookingNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque token from user-service POST /api/v1/sessions. Validated by user-service (ADR-0003).
+
+  parameters:
+    PackageId:
+      name: packageId
+      in: path
+      required: true
+      description: Package UUID. A malformed value is 404 PACKAGE_NOT_FOUND.
+      schema:
+        type: string
+        format: uuid
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      description: Booking UUID. A malformed value is 404 BOOKING_NOT_FOUND.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationFailed:
+      description: Malformed body, or a field fails validation (VALIDATION_FAILED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: No token, invalid, expired or BLOCKED token (AUTHENTICATION_REQUIRED or AUTHENTICATION_FAILED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated, but not allowed for this role or ownership (ACCESS_DENIED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PackageNotFound:
+      description: The package does not exist, is a draft for a non-ADMIN, or the ID is malformed (PACKAGE_NOT_FOUND).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BookingNotFound:
+      description: The booking does not exist, or the ID is malformed (BOOKING_NOT_FOUND).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SlotUnavailable:
+      description: The slot overlaps an ACTIVE booking (SLOT_UNAVAILABLE). Status 409 is a proposal (AC-27).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: user-service could not be reached in time, or the database is busy (SERVICE_UNAVAILABLE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - AUTHENTICATION_REQUIRED
+                - AUTHENTICATION_FAILED
+                - ACCESS_DENIED
+                - PACKAGE_NOT_FOUND
+                - BOOKING_NOT_FOUND
+                - SLOT_UNAVAILABLE
+                - BOOKING_NOT_CHANGEABLE
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - UNSUPPORTED_MEDIA_TYPE
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            requestId:
+              type: string
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          enum:
+            - REQUIRED
+            - INVALID
+            - TOO_LONG
+            - TOO_SHORT
+            - NOT_A_SLOT
+            - NOT_CHOOSABLE
+            - UNKNOWN_USER
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    DeletedResult:
+      type: object
+      required: [id, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          enum: [true]
+
+    Money:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$'
+      description: CAD amount as a decimal string, up to 4 decimal places, not negative (AC-19). Example "10.1234".
+      example: "10.1234"
+    Discount:
+      type: object
+      description: |
+        PERCENT: value is a whole number from 0 to 100 inclusive (AC-15). FIXED: value is a Money amount that is not
+        greater than the price (AC-10). Meaning of FIXED ("final amount after the discount") is OPEN (OQ-056); this draft reads it as the amount deducted.
+      required: [type, value]
+      properties:
+        type:
+          type: string
+          enum: [PERCENT, FIXED]
+        value:
+          type: string
+          description: A whole number for PERCENT, a Money amount for FIXED.
+    Package:
+      type: object
+      required: [id, name, description, priceCad, durationHours, durationMinutes, state, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Trimmed, 1 to 128 characters. Not unique (BR-3, BR-14).
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          description: Plain text, one line, trimmed, 1 to 500 characters (BR-4, BR-13).
+          minLength: 1
+          maxLength: 500
+        priceCad:
+          $ref: '#/components/schemas/Money'
+        discount:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Discount'
+        durationHours:
+          type: integer
+          minimum: 0
+          maximum: 24
+        durationMinutes:
+          type: integer
+          minimum: 0
+          maximum: 59
+          description: Total duration must be at least 1 minute (OQ-074) and at most 1440 minutes [ASSUMPTION, OQ-088].
+        peopleMin:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Optional number-of-people range, both bounds or neither [ASSUMPTION, OQ-089].
+        peopleMax:
+          type: integer
+          nullable: true
+          minimum: 0
+        state:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PackageCreateRequest:
+      type: object
+      required: [name, description, priceCad, durationHours, durationMinutes]
+      description: Unknown fields are ignored.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        priceCad:
+          $ref: '#/components/schemas/Money'
+        discount:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Discount'
+        durationHours:
+          type: integer
+        durationMinutes:
+          type: integer
+        peopleMin:
+          type: integer
+          nullable: true
+        peopleMax:
+          type: integer
+          nullable: true
+        state:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+          default: DRAFT
+    PackageUpdateRequest:
+      type: object
+      description: At least one field. Unknown fields are ignored. Null is not accepted for required fields.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        priceCad:
+          $ref: '#/components/schemas/Money'
+        discount:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Discount'
+        durationHours:
+          type: integer
+        durationMinutes:
+          type: integer
+        peopleMin:
+          type: integer
+          nullable: true
+        peopleMax:
+          type: integer
+          nullable: true
+        state:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+    PackagePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Package'
+        nextCursor:
+          type: string
+          nullable: true
+
+    Booking:
+      type: object
+      required: [id, userId, packageId, startsAt, endsAt, durationMinutes, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          description: The booking's USER account (BR-16).
+        packageId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null when the booking has no package (BR-20) or the package was deleted (BR-11).
+        package:
+          nullable: true
+          description: Snapshot of the package at booking time (BR-11). Null when the booking has no package.
+          allOf:
+            - $ref: '#/components/schemas/PackageSnapshot'
+        startsAt:
+          type: string
+          format: date-time
+          description: UTC.
+        endsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        status:
+          type: string
+          enum: [ACTIVE, CANCELLED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PackageSnapshot:
+      type: object
+      required: [name, description, priceCad, durationMinutes]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        priceCad:
+          $ref: '#/components/schemas/Money'
+        discount:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Discount'
+        durationMinutes:
+          type: integer
+        peopleMin:
+          type: integer
+          nullable: true
+        peopleMax:
+          type: integer
+          nullable: true
+    BookingCreateRequest:
+      type: object
+      required: [startsAt]
+      description: |
+        Unknown fields are ignored. userId is accepted only from an ADMIN; a USER who sends another ID gets 403.
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+          description: A UTC timestamp on the slot grid, returned by GET /api/v1/availability.
+        packageId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional. Must be a PUBLISHED package (OQ-084 [ASSUMPTION]).
+        userId:
+          type: string
+          format: uuid
+          description: ADMIN only. Defaults to the caller.
+    BookingUpdateRequest:
+      type: object
+      required: [startsAt]
+      description: Unknown fields are ignored.
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+    Slot:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    AvailabilityDay:
+      type: object
+      required: [date, timeZone, slots]
+      properties:
+        date:
+          type: string
+          format: date
+        timeZone:
+          type: string
+          example: America/Toronto
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'

@@ -1,0 +1,27 @@
+# Generated test output (never committed)
+test-results/
+playwright-report/
+qa/test-results/
+
+# Secrets (never committed)
+.env
+qa/.env
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Local runtime data of services (SQLite files, WAL/SHM side files).
+# Anchored on purpose: an unanchored "data/" also matches qa/data/, which holds harness source code.
+/data/
+/services/*/data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

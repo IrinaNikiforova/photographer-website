@@ -1,0 +1,19 @@
+# Local runtime data (SQLite files, WAL/SHM side files, photo files)
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets
+.env

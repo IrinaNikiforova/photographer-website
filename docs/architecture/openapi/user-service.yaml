@@ -1,0 +1,932 @@
+openapi: 3.0.3
+info:
+  title: Good Neighbors user-service API
+  version: 1.5.4
+  description: |
+    REST API of the user-service (REQ-001, User Management).
+    Design: docs/architecture/services/user-service.md (revision 18). Decisions: ADR-0001 (REST/JSON), ADR-0003 (opaque bearer tokens),
+    ADR-0004 (Argon2id), ADR-0009 (token rule on password change; revocation superseded in full by ADR-0016), ADR-0010 (duplicate e-mail, amended 2026-12-01: seed e-mail exception), ADR-0011 (admin hard delete, amended 2026-12-01: second amendment and third amendment 2026-12-01), ADR-0012 (admin exact e-mail lookup), ADR-0016 (no token revocation in the MVP; tokens end by expiry; local sign-out only).
+    Version 1.5.4 is text only (ADR-0016, owner approval of 2026-12-14; design revision 18). No password change, no ADMIN password reset and no lock ends any token: a token issued before the change stays valid until its own expiry, and a BLOCKED account's tokens fail the next request with 401 AUTHENTICATION_FAILED (option A; no token is deleted; an unblock restores earlier tokens until their expiry). There is no logout or refresh endpoint; the token lifetime is 28800 seconds (8 hours), absolute. No path, schema, error code, status code set or header changed in 1.5.4.
+    Version 1.5.3 is text only (owner reason of 2026-12-04; design revision 17). It gives the reason for the seed admin's own-role refusal: there is only one seed account, and it is always the seed admin (BR-53), so it cannot lower its own role to USER. The refusal itself is unchanged: 403 ACCESS_DENIED, nothing changed, whatever e-mail the seed admin holds.
+    No path, schema, error code, status code set or header changed in 1.5.3.
+    Version 1.5.2 is text only (owner answer of 2026-12-02; REQ-001 BR-71 and AC-126, round 38; design revision 16). It states that the seed admin cannot lower its own role to USER whatever e-mail its account holds: the request gets 403 ACCESS_DENIED and nothing changed. The e-mail condition of version 1.5.1 is removed. BR-28 already refuses every ADMIN's change of its own role with 403.
+    No path, schema, error code, status code set or header changed in 1.5.2.
+    Version 1.5.1 is text only (owner answers of 2026-12-01; REQ-001 BR-70 and AC-125, round 36; BR-71 and AC-126, round 37; design revision 15). It states:
+    - the ADMIN own-account case of the seed e-mail: an ADMIN who changes the ADMIN's own e-mail to admin@gmail.com, including the seed admin, gets 409 EMAIL_ALREADY_REGISTERED, as for other accounts;
+    - the same-address exception: a request that sends the address the target already holds, differing only in letter case or in leading or trailing spaces, is not a change and gets 200 with no change, not 409;
+    - the seed admin cannot lower its own role to USER while its account holds admin@gmail.com: 403 ACCESS_DENIED, nothing changed (BR-71; BR-28 already refuses every ADMIN's change of its own role).
+    No path, schema, error code, status code set or header changed in 1.5.1.
+    Version 1.5.0 is a behaviour change for one e-mail (owner decision, 2026-12-01; REQ-001 BR-68, BR-69, BR-70, AC-123 to AC-125; design revision 14).
+    The seed e-mail admin@gmail.com (compared case-insensitively after trimming) is refused with 409 EMAIL_ALREADY_REGISTERED, and nothing is stored or changed, whether or not an account holds it, for:
+    - self-registration (POST /api/v1/users without a token);
+    - admin creation (POST /api/v1/users with an ADMIN token, role USER or ADMIN);
+    - an e-mail change (PATCH /api/v1/users/{userId}) to the seed e-mail, by a USER for the own account, by an ADMIN for another user, and by an ADMIN for the own account (owner answer to OQ-115, 2026-12-01; version 1.5.1).
+    Any other duplicate e-mail keeps its response: the success response for self-registration and e-mail change, and 409 for admin creation (ADR-0010).
+    The refusal reuses the existing 409 response and error code. No path, schema, error code set, status code set or header changed in 1.5.0.
+    The PATCH operation gets a documented 409 response. The text of the Conflict response is corrected: it no longer says that self-registration and e-mail change never return 409.
+    Version 1.4.1 is additive text only (owner decisions, 2026-12-01; design revision 9; ADR-0011 third amendment). It changes descriptions, not behaviour
+    that was not already in the design of revision 8, except as stated here:
+    - The seed admin account cannot be blocked. A request that sets accountStatus to BLOCKED for the seed admin gets 403 ACCESS_DENIED from any caller, and nothing changes.
+    - Another ADMIN may not change the profile fields (firstName, lastName, phoneNumber, email, dateOfBirth) or force-reset the password of an ADMIN
+      account. Only the seed admin may. Another ADMIN gets 403 ACCESS_DENIED, and nothing in the request changes.
+    - Stored-value reading for an ADMIN target: a value equal to the stored one is not a change and gets 200 with no change. A value that differs
+      from the stored one gets 403 ACCESS_DENIED for another ADMIN.
+    - Blocked caller during an admin write: 401 AUTHENTICATION_FAILED if another active ADMIN exists, otherwise 403 ACCESS_DENIED (design section 5.4).
+    No path, schema, error code, status code set or header changed in 1.4.1.
+    Version 1.4.0 is a behaviour change (owner decisions, 2026-12-01; ADR-0011 amended; design revision 8):
+    - Only the seed admin may change accountStatus (block or unblock) or role (promote or demote) of another ADMIN account, and only the seed admin
+      may delete an ADMIN account. Any other ADMIN gets 403 ACCESS_DENIED on PATCH and DELETE for an ADMIN target, and nothing changes.
+      Changes to a USER target are unchanged: any ADMIN may change its status and role. Profile fields of an ADMIN target are unchanged.
+    - An ADMIN who deletes their own account gets 400 VALIDATION_FAILED (detail VALUE_NOT_ALLOWED on field userId), not 403. The DELETE
+      operation now documents the 400 response; the self-delete case is removed from its 403 description.
+    No path, schema, error code, status code set or header changed in 1.4.0 (the 400 response is documented with the Error schema, which already exists).
+    Version 1.3.0 is a behaviour change to DELETE /api/v1/users/{userId} (owner decision, 2026-12-01; ADR-0011 amended; design revision 7).
+    Only an ADMIN who is the seed admin may delete another ADMIN account; any other ADMIN gets 403 ACCESS_DENIED. The last-other-active-ADMIN
+    refusal (BR-54) no longer applies to DELETE; it still applies to PATCH (blocking and demotion). Self-delete stays refused (403), and a USER
+    target stays deletable by any ADMIN. No path, schema, error code set or other status code changed in 1.3.0; the 403 response of DELETE now
+    has its own description.
+    Version 1.2.2 applies the owner answer to OQ-096 (a), 2026-12-01, to POST /api/v1/user-lookups only: a blank, whitespace-only, partial or
+    otherwise malformed string email gets 404 USER_NOT_FOUND (the same as no match). A missing, null or non-string email still gets 400
+    VALIDATION_FAILED (REQUIRED or INVALID on field email). The request schema AccountLookupRequest no longer references the Email schema,
+    so the length and format limits of Email do not produce a 400 for a string value (ADR-0012 decision 6). No path, operation, status
+    code set, error code or header changed in 1.2.2. Only the 400 and 404 responses of the lookup operation and its description changed.
+    Version 1.2.1 is additive: the 200 response of POST /api/v1/user-lookups carries the header Cache-Control: no-store (ADR-0012, owner decision Q9, 2026-12-01).
+    No other change in 1.2.1: no path, operation, schema, status code or other header changed.
+    Version 1.2.0 is additive: it adds POST /api/v1/user-lookups (ADR-0012; REQ-001 BR-56, AC-94; owner decisions Q1 to Q8, 2026-12-01).
+    No existing path, operation, schema or status code changed in 1.2.0.
+    Version 1.1.0 applies the owner decisions of 2026-12-01 (Q4 to Q8). Version 1.0.0 is the accepted contract of 2026-11-11.
+    Conventions (error format, status codes, versioning): docs/architecture/overview.md.
+    No response in this API contains a password, a password hash or a token other than the one returned once by POST /api/v1/sessions.
+    Unknown fields in any request body are ignored, never applied and never rejected (design section 3.4).
+    A request whose path matches no operation returns 404 NOT_FOUND. A known path with a method not listed for it returns
+    405 METHOD_NOT_ALLOWED with an Allow header listing the methods of that path (HEAD is listed when GET is). Both are
+    returned before authentication and use the standard Error body (overview section 3.5). OPTIONS is not part of this contract.
+    The literal path segment "me" is reserved: it never matches {userId} (design section 5.6).
+    A successful operation without a body does not exist in this contract: every success returns a JSON body (owner decision Q7).
+
+servers:
+  - url: http://localhost:8001
+    description: Local development (port is a placeholder; see design section 8)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Users
+    description: User accounts (REQ-001 BR-1 to BR-33, BR-52 to BR-56)
+  - name: Sessions
+    description: Login and token issuance (REQ-001 BR-46)
+  - name: Operations
+    description: Service health
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Service health
+      description: Returns 200 when the process is running and the SQLite file can be opened. No authentication.
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/users:
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create a user (self-registration or administrator creation)
+      description: |
+        Authorization decides the flow (REQ-001 BR-14, BR-16, BR-37, BR-38, BR-41):
+        - No Authorization header: self-registration. The account always gets role USER. A body role of ADMIN is refused with 401 (see design OI-1).
+        - Bearer token of a USER: refused with 403. No account is created.
+        - Bearer token of an ADMIN: creates the account. Role USER by default; role ADMIN allowed. A duplicate e-mail gets 409 EMAIL_ALREADY_REGISTERED. The seed e-mail gets 409 as well, whether or not an account holds it (see below).
+        - Invalid, expired or BLOCKED token: 401.
+        - An ADMIN caller whose account is blocked during the request: 401 AUTHENTICATION_FAILED if another active ADMIN exists, otherwise 403 ACCESS_DENIED, and no account is created (shared admin-write check, design section 5.4).
+        Duplicate e-mail on self-registration (no token, or a USER token refused above): the response is the success response, 201, with a new random id that is NOT stored, and no account is created or changed (REQ-001 BR-52, AC-7, AC-58; ADR-0010). A client that keeps this id will get 404 later.
+        Seed e-mail (version 1.5.0; REQ-001 BR-68, BR-69, AC-123, AC-124; owner decision 2026-12-01): the e-mail admin@gmail.com, compared case-insensitively after trimming, is refused with 409 EMAIL_ALREADY_REGISTERED, and nothing is stored, for self-registration (no token) and for admin creation (ADMIN token, role USER or ADMIN). This applies whether or not an account holds that e-mail. It is the one exception to the success response for a duplicate e-mail on self-registration.
+        System-set fields in the body (accountStatus, failedLoginAttempts, createdAt) are ignored (OQ-020c, owner decision: unknown fields are ignored; design section 3.4).
+        The response never contains a token. Use POST /api/v1/sessions to log in.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        "201":
+          description: Account created. The body is the self view for an anonymous caller and the admin view for an ADMIN caller. For an anonymous caller with an e-mail already in use (other than the seed e-mail, which gets 409), the body has the same shape, with an id that is not stored (ADR-0010).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      operationId: getCurrentUser
+      summary: Get the authenticated caller
+      description: |
+        Returns the caller's own record: the self view for a USER token, the admin view for an ADMIN token.
+        Other services use this endpoint to validate a bearer token and to read the caller's id, role and accountStatus (ADR-0003).
+        A BLOCKED account gets 401 (REQ-001 BR-25).
+        Only GET is defined on this path. PATCH, PUT, POST and DELETE on /api/v1/users/me return 405 METHOD_NOT_ALLOWED with
+        Allow: GET, HEAD (design section 5.6). The segment "me" is not a user ID and never reaches the /users/{userId} operations.
+      responses:
+        "200":
+          description: The caller's record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: Get user details by ID
+      description: |
+        A USER may read only their own record (self view); another well-formed ID gets 403, even if it does not exist (REQ-001 BR-22, BR-24).
+        An ADMIN may read any record (admin view); an unknown ID gets 404 (BR-23, AC-34).
+        A malformed userId (not a UUID) gets 404 USER_NOT_FOUND for every role, checked before the ownership rule (design section 5.3).
+        The password is never returned (BR-8).
+      responses:
+        "200":
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Update user details (partial update)
+      description: |
+        Only the supplied fields change (REQ-001 BR-32). Password, failedLoginAttempts and createdAt in the body are ignored (BR-30, BR-45).
+        - A USER may update their own firstName, lastName, phoneNumber, email and dateOfBirth (BR-26, BR-27).
+        - A USER sending a different role or accountStatus for their own record gets 403 (BR-28).
+        - A USER updating another ID gets 403 (BR-33).
+        - An ADMIN may update any user, including role and accountStatus of a USER account (BR-29). An ADMIN cannot change their own role or accountStatus (design OI-6).
+        - For an ADMIN target, only the seed admin (the account created by the seed step at first start) may change accountStatus (block or unblock) or role (promote to ADMIN or demote to USER). Any other ADMIN sending a changed accountStatus or role for an ADMIN target gets 403 ACCESS_DENIED, and nothing in the request changes (owner decision 2026-12-01; ADR-0011 decision 5; design section 5.4).
+        - The seed admin cannot be blocked (owner decision 2026-12-01, version 1.4.1). A request that sets accountStatus to BLOCKED for the seed admin gets 403 ACCESS_DENIED, from any caller, including the seed admin itself, and nothing in the request changes.
+        - The seed admin cannot lower its own role to USER, whatever e-mail its account holds (version 1.5.2; REQ-001 BR-71, AC-126; owner answer 2026-12-02; reason text version 1.5.3). The request gets 403 ACCESS_DENIED and nothing in the request changes. Reason: there is only one seed account, and it is always the seed admin (BR-53), so it cannot lower its own role to USER. BR-28 already refuses every ADMIN's change of its own role with 403; the seed admin's case names the error code and the reason (design section 5.4).
+        - For an ADMIN target, stored-value reading (design OI-7, owner decision 2026-12-01, version 1.4.1): a value equal to the stored value is not a change and is accepted with 200 and no change. For another ADMIN caller, a value that differs from the stored value gets 403 ACCESS_DENIED.
+        - For an ADMIN target, another ADMIN may not change the profile fields (firstName, lastName, phoneNumber, email, dateOfBirth). A differing value gets 403 ACCESS_DENIED, and nothing in the request changes. Only the seed admin may change them (version 1.4.1; design section 5.4, OI-27 for the equal-value reading).
+        - Any 403 under the rules above applies to the whole request: no other field of the same request is applied.
+        - A blocked ADMIN caller during this write: 401 AUTHENTICATION_FAILED if another active ADMIN exists, otherwise 403 ACCESS_DENIED, nothing changes (shared admin-write check, design section 5.4, step 3).
+        - An ADMIN cannot block, or change the role to USER of, the last other active ADMIN account: 403 ACCESS_DENIED, nothing changes (BR-54, AC-85, design section 5.4). The seed-admin rule above applies first when the target is an ADMIN; both give the same response.
+        - Setting accountStatus to BLOCKED makes the user's existing tokens fail the next request with 401 AUTHENTICATION_FAILED. No token is deleted (ADR-0016, option A). Setting accountStatus from BLOCKED to ACTIVE (unblock) resets failedLoginAttempts to 0 (owner decision Q8, design section 5.4). Tokens issued before the block work again after the unblock, until their own expiry (ADR-0016).
+        - A changed email takes effect at once, with no verification step (BR-47).
+        - An email already used by another account gets 200 with the stored record. Nothing changes, including the other fields of the request (BR-52, AC-41; ADR-0010). Only ADMIN creation returns 409 for a duplicate.
+        - Seed e-mail (version 1.5.0; REQ-001 BR-70, AC-125; owner decision 2026-12-01): a request that changes the stored e-mail of the target to admin@gmail.com (compared case-insensitively after trimming) gets 409 EMAIL_ALREADY_REGISTERED, whether or not an account holds that e-mail, and nothing in the request is applied. This applies to a USER for the own account, to an ADMIN for another user, and to an ADMIN for the own account, including the seed admin (version 1.5.1; owner answer to OQ-115, 2026-12-01). A request that sends the address the target already holds, differing only in letter case or in leading or trailing spaces, is not a change: it gets 200 with no change to the e-mail, and it is not refused by this rule (version 1.5.1; owner answer 2026-12-01; the handling of the other fields of such a request is open point OI-37 in the design). The seed-only rules for an ADMIN target, the seed admin's own-role rule below and the seed block refusal above are checked first; the same-address check comes before this 409.
+        - The seed admin cannot lower its own role to USER, whatever e-mail its account holds (version 1.5.2; REQ-001 BR-71, AC-126). The rule is listed with the seed e-mail rule above.
+        - A malformed userId gets 404 USER_NOT_FOUND for every role (design section 5.4).
+        - Unknown fields in the body are ignored (design section 3.4); a body that contains no updatable field gets 400 (NO_UPDATABLE_FIELD).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        "200":
+          description: Updated user. The body is the self view for a USER caller and the admin view for an ADMIN caller. If the e-mail is already used by another account (other than the seed e-mail, which gets 409), the body is the stored record and nothing has changed (ADR-0010).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          description: |
+            The request changes the stored e-mail of the target to the seed e-mail admin@gmail.com (compared case-insensitively after
+            trimming). Refused with EMAIL_ALREADY_REGISTERED whether or not an account holds that e-mail (owner decision 2026-12-01;
+            REQ-001 BR-70, AC-125; version 1.5.0). Nothing in the request is applied. The same address the target already holds, in another letter case or with leading or trailing spaces, is not a change and gets 200 (version 1.5.1). Any other e-mail already used by another account
+            is not a 409: it gets 200 with the stored record (ADR-0010).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: EMAIL_ALREADY_REGISTERED
+                  message: This email is already registered.
+                  requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e21
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete a user account (ADMIN only, hard delete)
+      description: |
+        An ADMIN deletes a user account (REQ-001 BR-53, AC-80; ADR-0011, amended 2026-12-01). The account row and its tokens are removed.
+        No other service is notified: references to the ID in other services become stale IDs (ADR-0011 decision 6).
+        Who may be deleted (owner decision, 2026-12-01):
+        - a USER account, by any ADMIN, whatever its account status;
+        - an ADMIN account, only by the seed admin (the account created by the seed step at first start). Any other ADMIN gets 403 ACCESS_DENIED.
+        - an ADMIN deleting their own account gets 400 VALIDATION_FAILED (owner decision, 2026-12-01; was 403 before version 1.4.0).
+        The last-other-active-ADMIN rule (BR-54) does not apply to deletion. It still applies to blocking and demoting (PATCH).
+        Checks, in this order, after authentication and the malformed-ID check (design section 5.9):
+        - a USER token: 403 ACCESS_DENIED, for its own account or another (AC-81);
+        - an unknown user ID: 404 USER_NOT_FOUND (AC-83);
+        - an ADMIN deleting their own account: 400 VALIDATION_FAILED, detail VALUE_NOT_ALLOWED on field userId (owner decision 2026-12-01; changes the 403 of Q6);
+        - an ADMIN deleting an ADMIN account when the caller is not the seed admin: 403 ACCESS_DENIED (owner decision 2026-12-01).
+        A blocked ADMIN caller during the delete: 401 AUTHENTICATION_FAILED if another active ADMIN exists, otherwise 403 ACCESS_DENIED, and nothing is deleted (shared admin-write check, design section 5.4, version 1.4.1).
+        Success returns 200 with a JSON body (owner decision Q7). It does not return 204.
+      responses:
+        "200":
+          description: The account was deleted (AC-80). Its tokens no longer validate and its login is refused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResult'
+        "400":
+          description: |
+            The ADMIN tried to delete their own account (owner decision 2026-12-01). The error code is VALIDATION_FAILED with the existing
+            detail code VALUE_NOT_ALLOWED on field userId. Nothing is deleted. A USER token never reaches this response; it gets 403 (AC-81).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: VALIDATION_FAILED
+                  message: The request is not valid.
+                  details:
+                    - field: userId
+                      code: VALUE_NOT_ALLOWED
+                      message: An ADMIN cannot delete their own account.
+                  requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e20
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          description: |
+            The caller may not delete this account. Refused when a USER token calls DELETE (AC-81), or when an ADMIN who is not the seed admin
+            deletes an ADMIN account (owner decision 2026-12-01). Self-delete is not a 403 since version 1.4.0 (see 400).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: ACCESS_DENIED
+                  message: You are not allowed to perform this action.
+                  requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e14
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/users/{userId}/password:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [Users]
+      operationId: setUserPassword
+      summary: Change a password (own password, or forced reset by an ADMIN)
+      description: |
+        Separate from the profile update (REQ-001 BR-43). No current password is needed (BR-43, OQ-026).
+        - A USER may change their own password. Another ID gets 403.
+        - An ADMIN may reset the password of a USER account (BR-43, AC-54).
+        - An ADMIN may reset the password of another ADMIN account only when the caller is the seed admin (version 1.4.1, owner decision 2026-12-01). Any other ADMIN gets 403 ACCESS_DENIED, for any password value, and nothing changes (design section 5.5).
+        - A blocked ADMIN caller during this write: 401 AUTHENTICATION_FAILED if another active ADMIN exists, otherwise 403 ACCESS_DENIED (shared admin-write check, design section 5.4).
+        - A malformed userId gets 404 USER_NOT_FOUND for every role (design section 5.5).
+        The new password must meet the password policy (BR-10 to BR-13); otherwise 400 and the old password stays valid (AC-52).
+        Tokens (ADR-0016, owner approval 2026-12-14): a password change or an ADMIN reset does not end any token. All tokens of the user, including the one presented with the request, stay valid until their own expiry (BR-55 withdrawn; AC-90 and AC-91 withdrawn).
+        The password is never returned (BR-8).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeRequest'
+      responses:
+        "200":
+          description: Password changed. The body is the self view for a USER caller and the admin view for an ADMIN caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/sessions:
+    post:
+      tags: [Sessions]
+      operationId: createSession
+      summary: Log in and receive a token
+      description: |
+        Logs in with email and password (REQ-001 BR-46, AC-61). The token is returned once, and only this endpoint issues tokens (BR-39).
+        There is no logout or refresh endpoint. Sign-out is local; the token stays valid until its expiry, at most 8 hours (ADR-0016).
+        Wrong password, unknown email and BLOCKED account all return the same 401 body (design section 5.2; OQ-035 open).
+        A wrong password on an ACTIVE account counts as a failed attempt; the third failed attempt blocks the account (BR-35), except for the seed admin, which the lockout never blocks (BR-67; design section 5.2, step 4).
+        Unknown emails are not counted (ASSUMPTION OQ-012).
+        A successful login resets the failed-login counter to 0 (owner decision Q8).
+        The password policy is not checked at login.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        "200":
+          description: Login accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/user-lookups:
+    post:
+      tags: [Users]
+      operationId: lookUpUserByEmail
+      summary: Find an account by its exact e-mail (ADMIN only, support)
+      description: |
+        Support lookup for a registrant who cannot log in (ADR-0012; REQ-001 BR-56, AC-94). An ADMIN finds the account behind an e-mail address.
+        - Exact match only. The whole trimmed value must equal the stored e-mail. Matching is case-insensitive, as in the unique e-mail rule (BR-7).
+          No partial match, prefix, wildcard or list. The request has no other filter.
+        - Found: 200 with the full admin view of the account (AdminUserView): the same fields as GET /api/v1/users/{userId} returns for an ADMIN. The result is never a list.
+        - Not found: 404 USER_NOT_FOUND. The message does not repeat the e-mail.
+        - A BLOCKED account is found (BR-23). A deleted account is not found (ADR-0011).
+        - No token: 401 AUTHENTICATION_REQUIRED. Invalid, expired or BLOCKED token: 401 AUTHENTICATION_FAILED.
+        - A USER token gets 403 ACCESS_DENIED for every e-mail value, whether or not an account matches, so the USER role cannot test addresses.
+        - A missing, null or non-string `email` gets 400 VALIDATION_FAILED, field email: detail REQUIRED when the value is missing or null, INVALID when it is not a string. The value is not repeated.
+        - A string that cannot be an e-mail address gets 404 USER_NOT_FOUND, the same response as no match (owner answer OQ-096 (a), 2026-12-01; ADR-0012 decision 6). This covers a blank or whitespace-only string, a partial value (for example `ann@example` or `ann`), a value that fails the registration rule of the Email schema (exactly one "@", a non-empty local part, a domain with at least one dot, no whitespace), and a value longer than 254 characters after trimming. The 404 does not depend on whether an account exists, so it gives no membership information.
+        - The operation writes nothing. The response carries personal data; it never contains a password, a password hash or a token (BR-8).
+        - Check order: authentication (401), role (403), content type (415), body validation (400), lookup (200 or 404).
+        - Neither the e-mail nor the response body is logged. Logs record the ADMIN user ID, the outcome and the request ID only (ADR-0012 decision 8).
+        - The 200 response carries Cache-Control: no-store, because it contains personal data (owner decision Q9, 2026-12-01; version 1.2.1).
+        Other methods on this path return 405 METHOD_NOT_ALLOWED with Allow: POST (see the info section).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountLookupRequest'
+      responses:
+        "200":
+          description: Exactly one account has this e-mail (exact, case-insensitive match). The body is the admin view of that account.
+          headers:
+            Cache-Control:
+              description: The body contains personal data. Caches must not store the response (owner decision Q9, 2026-12-01).
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserView'
+              example:
+                id: 3f8a2c1e-9d4b-4e7a-8f10-2b6c5d7e9a01
+                email: ann@example.com
+                firstName: Ann
+                lastName: Example
+                dateOfBirth: "1990-05-17"
+                phoneNumber: "+4915112345678"
+                role: USER
+                accountStatus: ACTIVE
+                failedLoginAttempts: 0
+                createdAt: "2026-11-11T16:27:00Z"
+        "400":
+          description: |
+            The email is missing, null or not a string (VALIDATION_FAILED, field email, detail REQUIRED or INVALID), or the request
+            body is not a JSON object (VALIDATION_FAILED, field body, detail INVALID). The error never repeats the submitted value.
+            A string that cannot be an e-mail address (blank, whitespace-only, partial or malformed) is NOT a 400: it gets 404 USER_NOT_FOUND
+            (owner answer OQ-096 (a), 2026-12-01).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: VALIDATION_FAILED
+                  message: The request is not valid.
+                  details:
+                    - field: email
+                      code: REQUIRED
+                      message: email is required.
+                  requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e19
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/LookupNotFound'
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: |
+        Opaque token from POST /api/v1/sessions, sent as "Authorization: Bearer <token>". Tokens are not accepted in query strings or bodies (ADR-0003).
+
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: |
+        User ID (UUID, opaque). A value that is not a UUID, including the reserved segment "me", is not a user ID:
+        it returns 404 USER_NOT_FOUND for every role, before the ownership check (design section 5.3, 2.2).
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation failed or the request body is malformed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: The request is not valid.
+              details:
+                - field: password
+                  code: POLICY_NOT_MET
+                  message: Password must contain a letter, a digit and a special character.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e11
+    Unauthorized:
+      description: No token where one is required (AUTHENTICATION_REQUIRED), or the token is unknown, expired or belongs to a BLOCKED account, or login credentials are wrong (AUTHENTICATION_FAILED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: AUTHENTICATION_FAILED
+              message: Authentication failed.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e12
+    Forbidden:
+      description: The caller is authenticated but the action is not allowed for their role, ownership, the last-admin guard (PATCH), the seed-admin-only rules for an ADMIN target (PATCH, PUT password and DELETE; version 1.4.0 and 1.4.1), or the refusal to block the seed admin (PATCH, version 1.4.1), or the seed admin's own role change to USER (PATCH, version 1.5.1)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: ACCESS_DENIED
+              message: You are not allowed to perform this action.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e13
+    NotFound:
+      description: |
+        The user does not exist, or the userId is not a UUID (any role). For a USER caller, a well-formed ID that is not their own
+        gets 403 instead, so an unknown ID is not reported to USER callers (design section 2.1).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: USER_NOT_FOUND
+              message: User not found.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e14
+    Conflict:
+      description: |
+        EMAIL_ALREADY_REGISTERED is returned in two cases only:
+        - an ADMIN creates a user whose e-mail is already used by another account (ADR-0010 decision 3);
+        - the e-mail is the seed e-mail admin@gmail.com (compared case-insensitively after trimming), on self-registration, admin
+          creation or an e-mail change, whether or not an account holds it (REQ-001 BR-68, BR-69, BR-70; version 1.5.0).
+        A duplicate e-mail on self-registration or e-mail change, for any other address, never returns this response: it gets the
+        success response (ADR-0010).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: EMAIL_ALREADY_REGISTERED
+              message: This email is already registered.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e15
+    UnsupportedMediaType:
+      description: The request body is not application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Content-Type must be application/json.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e16
+    LookupNotFound:
+      description: |
+        No account has this e-mail, or the e-mail is a string that cannot be an e-mail address: blank, whitespace-only, partial,
+        malformed, or longer than 254 characters after trimming (owner answer OQ-096 (a), 2026-12-01). These cases give the same
+        response as an unregistered address, so the response does not show whether the value was validated or looked up (ADR-0012 decision 6).
+        The message does not repeat the e-mail.
+        This response is only reachable with an ADMIN token; a USER token gets 403 (see the operation). A missing, null or non-string
+        email gets 400, not this response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: USER_NOT_FOUND
+              message: User not found.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e18
+    ServiceUnavailable:
+      description: The service cannot complete the request now (for example, the database is busy beyond the timeout)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: The service is temporarily unavailable. Try again later.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e17
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              description: Stable machine code. Clients branch on this value.
+              enum:
+                - VALIDATION_FAILED
+                - AUTHENTICATION_REQUIRED
+                - AUTHENTICATION_FAILED
+                - ACCESS_DENIED
+                - USER_NOT_FOUND
+                - EMAIL_ALREADY_REGISTERED
+                - UNSUPPORTED_MEDIA_TYPE
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message:
+              type: string
+              description: Short English text for developers. May change between releases.
+            details:
+              type: array
+              description: Present for validation errors. Never repeats a submitted password or token.
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            requestId:
+              type: string
+              description: Request ID for log correlation
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+          description: Name of the request field in camelCase
+        code:
+          type: string
+          description: Detail code
+          enum:
+            - REQUIRED
+            - INVALID
+            - TOO_SHORT
+            - TOO_LONG
+            - POLICY_NOT_MET
+            - MINIMUM_AGE_NOT_MET
+            - CANNOT_BE_CLEARED
+            - VALUE_NOT_ALLOWED
+            - NO_UPDATABLE_FIELD
+        message:
+          type: string
+
+    HealthResponse:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    DeletedResult:
+      type: object
+      description: Result of DELETE /api/v1/users/{userId} (ADR-0011, owner decision Q7).
+      required: [id, deleted]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The ID of the deleted account. The ID is not reused.
+        deleted:
+          type: boolean
+          enum: [true]
+      example:
+        id: 3f8a2c1e-9d4b-4e7a-8f10-2b6c5d7e9a01
+        deleted: true
+
+    Email:
+      type: string
+      description: |
+        Login identifier. Stored trimmed. Unique across users, case-insensitive (BR-7, ASSUMPTION OQ-006).
+        Exactly one "@", non-empty local part, domain with at least one dot, no whitespace (format rule pending OQ-006).
+      minLength: 3
+      maxLength: 254
+      example: ann@example.com
+
+    Password:
+      type: string
+      writeOnly: true
+      description: |
+        Request-only. Never present in any response (BR-8).
+        Length 5 to 10 characters (BR-10). Must contain at least one letter (a-z, A-Z), one digit (0-9)
+        and one special character (BR-11, BR-13). A special character is one of the 32 printable ASCII punctuation
+        characters: ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~
+        A space and any non-ASCII character are not special (owner decision OQ-043, AC-92).
+      minLength: 5
+      maxLength: 10
+      example: Abc1!
+
+    PersonName:
+      type: string
+      description: First or last name. Trimmed, 1 to 100 characters, no control characters (ASSUMPTION OQ-010).
+      minLength: 1
+      maxLength: 100
+      example: Ann
+
+    DateOfBirth:
+      type: string
+      format: date
+      description: Calendar date YYYY-MM-DD. The person must be at least 18 years old on the registration date and on any update that sets it (BR-44).
+      example: "1990-05-17"
+
+    PhoneNumber:
+      type: string
+      nullable: true
+      description: Optional. E.164 format, a leading plus, then 8 to 15 digits; the first digit is 1 to 9 (no leading zero). Null clears the value on update (ASSUMPTION OQ-008).
+      pattern: '^\+[1-9][0-9]{7,14}$'
+      example: "+4915112345678"
+
+    Role:
+      type: string
+      description: Exactly one role per user (BR-5). Setting ADMIN requires an ADMIN token.
+      enum: [USER, ADMIN]
+
+    AccountStatus:
+      type: string
+      description: ACTIVE or BLOCKED (BR-6). BLOCKED is set by lockout or by an ADMIN; only an ADMIN unblocks (BR-35).
+      enum: [ACTIVE, BLOCKED]
+
+    UserView:
+      type: object
+      description: Self view. Returned to the user for their own record. No failedLoginAttempts and no createdAt (BR-25). No password (BR-8).
+      required: [id, email, firstName, lastName, dateOfBirth, role, accountStatus]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          $ref: '#/components/schemas/Email'
+        firstName:
+          $ref: '#/components/schemas/PersonName'
+        lastName:
+          $ref: '#/components/schemas/PersonName'
+        dateOfBirth:
+          $ref: '#/components/schemas/DateOfBirth'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        role:
+          $ref: '#/components/schemas/Role'
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+
+    AdminUserView:
+      type: object
+      description: Admin view. Same fields as the self view plus failedLoginAttempts and createdAt (BR-23, BR-25). Includes accountStatus (ASSUMPTION OI-4). Never includes the password (BR-8).
+      required: [id, email, firstName, lastName, dateOfBirth, role, accountStatus, failedLoginAttempts, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          $ref: '#/components/schemas/Email'
+        firstName:
+          $ref: '#/components/schemas/PersonName'
+        lastName:
+          $ref: '#/components/schemas/PersonName'
+        dateOfBirth:
+          $ref: '#/components/schemas/DateOfBirth'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        role:
+          $ref: '#/components/schemas/Role'
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+        failedLoginAttempts:
+          type: integer
+          minimum: 0
+          description: System-controlled counter (BR-30). Visible to ADMIN only (BR-25). Reset to 0 on a successful login and on an ADMIN unblock (owner decision Q8).
+          example: 0
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation time in UTC. Read-only. Visible to ADMIN only (BR-25).
+          example: "2026-11-11T16:27:00Z"
+
+    UserResponse:
+      description: A user record for the caller. The self view for USER callers, the admin view for ADMIN callers.
+      anyOf:
+        - $ref: '#/components/schemas/UserView'
+        - $ref: '#/components/schemas/AdminUserView'
+
+    UserCreateRequest:
+      type: object
+      description: |
+        Mandatory: email, password, dateOfBirth, firstName, lastName (BR-1). Optional: phoneNumber (BR-2).
+        role is honoured only with an ADMIN token; without it the account is USER (BR-14, BR-16).
+        accountStatus, failedLoginAttempts and createdAt are ignored (BR-3, BR-15). Any other unknown field, including address (removed in 1.1.0), is ignored too (design section 3.4).
+      required: [email, password, dateOfBirth, firstName, lastName]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+        dateOfBirth:
+          $ref: '#/components/schemas/DateOfBirth'
+        firstName:
+          $ref: '#/components/schemas/PersonName'
+        lastName:
+          $ref: '#/components/schemas/PersonName'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        role:
+          $ref: '#/components/schemas/Role'
+      example:
+        email: ann@example.com
+        password: Abc1!
+        dateOfBirth: "1990-05-17"
+        firstName: Ann
+        lastName: Example
+
+    UserUpdateRequest:
+      type: object
+      description: |
+        Partial update. Send only the fields to change (BR-32). Unknown fields, including password, failedLoginAttempts, createdAt and address, are ignored (BR-30, BR-45; design section 3.4).
+        Who may send role and accountStatus is described in the operation.
+        At least one updatable field (listed in this schema) must be present. A body with only unknown fields gets 400 VALIDATION_FAILED with detail code NO_UPDATABLE_FIELD, although it is syntactically an object (design section 5.4).
+      minProperties: 1
+      properties:
+        firstName:
+          $ref: '#/components/schemas/PersonName'
+        lastName:
+          $ref: '#/components/schemas/PersonName'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        email:
+          $ref: '#/components/schemas/Email'
+        dateOfBirth:
+          $ref: '#/components/schemas/DateOfBirth'
+        role:
+          $ref: '#/components/schemas/Role'
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+      example:
+        firstName: Anna
+        phoneNumber: "+4915112345678"
+
+    PasswordChangeRequest:
+      type: object
+      description: Password change without the current password (BR-43, OQ-026). Subject to the same policy as creation (BR-12). Unknown fields, such as currentPassword, are ignored (design section 3.4).
+      required: [newPassword]
+      properties:
+        newPassword:
+          $ref: '#/components/schemas/Password'
+
+    LoginRequest:
+      type: object
+      description: Unknown fields are ignored (design section 3.4).
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+          example: ann@example.com
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+          description: Request-only. The password policy is not checked at login.
+          example: Abc1!
+
+    LoginResponse:
+      type: object
+      description: Token issued by login (BR-46). Response details beyond the token are a pending owner decision (OQ-034); expiry fields are proposed (ADR-0003).
+      required: [accessToken, tokenType, expiresIn]
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          description: 'Opaque bearer token. Shown only in this response. Send as "Authorization: Bearer <token>".'
+          minLength: 32
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          minimum: 1
+          description: Token lifetime in seconds from issuance, absolute, no renewal (default 28800 = 8 hours; owner confirmed 2026-12-14, ADR-0016).
+          example: 28800
+
+    AccountLookupRequest:
+      type: object
+      description: |
+        Exact e-mail to find (ADR-0012; REQ-001 BR-56). Unknown fields are ignored (design section 3.4).
+        The value is trimmed before matching. Matching is case-insensitive (same rule as BR-7 and the unique index).
+        The schema does not limit the length or the format of email: a string that cannot be an e-mail address gets 404 USER_NOT_FOUND
+        (owner answer OQ-096 (a), 2026-12-01). Only a missing, null or non-string email gets 400 VALIDATION_FAILED.
+      required: [email]
+      properties:
+        email:
+          type: string
+          description: |
+            Any string, trimmed before matching. A missing or null value is 400 REQUIRED; a non-string value is 400 INVALID.
+            A string that is blank, partial or malformed, or longer than 254 characters, is 404 USER_NOT_FOUND.
+          example: ann@example.com
+      example:
+        email: ann@example.com

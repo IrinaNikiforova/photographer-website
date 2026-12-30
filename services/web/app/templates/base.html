@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} | {{ t('brand') }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body>
+<header class="site-header{% block header_class %}{% endblock %}">
+  <a class="brand" href="{{ url_for('pages.home', lang=lang) }}">{{ t('brand') }}</a>
+  <nav class="site-nav" aria-label="{{ t('nav.label') }}">
+    <ul class="site-nav__list">
+      <li class="nav-drop">
+        <a class="nav-drop__trigger" href="{{ url_for('pages.packages', lang=lang) }}" aria-haspopup="true"{% if page_key == 'packages' %} aria-current="page"{% endif %}>{{ t('nav.packages') }}</a>
+        <ul class="nav-menu">
+          <li><a href="{{ url_for('pages.packages', lang=lang) }}">{{ t('pPortrait') }}</a></li>
+          <li><a href="{{ url_for('pages.packages', lang=lang) }}">{{ t('pFamilyHome') }}</a></li>
+          <li><a href="{{ url_for('pages.packages', lang=lang) }}">{{ t('pFamilyStudio') }}</a></li>
+        </ul>
+      </li>
+      <li><a href="{{ url_for('pages.about', lang=lang) }}"{% if page_key == 'about' %} aria-current="page"{% endif %}>{{ t('nav.about') }}</a></li>
+    </ul>
+  </nav>
+  {% block header_greeting %}{% endblock %}
+  <div class="header-actions">
+    <a class="lang-switch" href="{{ url_for('pages.switch_language', target=other_lang, page=page_key) }}" hreflang="{{ other_lang }}" lang="{{ other_lang }}" title="{{ t('lang.switch_title') }}">{{ t('lang.switch') }}</a>
+    {% if signed_in %}
+      {% if show_client_link %}
+      <a href="{{ url_for('client.client_area', lang=lang) }}">{{ t('nav.client_area') }}</a>
+      {% endif %}
+      <form method="post" action="{{ url_for('pages.sign_out', lang=lang) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="button-secondary">{{ t('nav.sign_out') }}</button>
+      </form>
+    {% else %}
+      <a href="{{ url_for('pages.sign_in', lang=lang) }}">{{ t('nav.sign_in') }}</a>
+      <a class="button-primary" href="{{ url_for('pages.register', lang=lang) }}">{{ t('nav.register') }}</a>
+    {% endif %}
+  </div>
+</header>
+<main{% block main_class %}{% endblock %}>
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <span>&copy; {{ t('brand') }}</span>
+</footer>
+</body>
+</html>

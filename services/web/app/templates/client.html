@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ t('client.title') }}{% endblock %}
+{% block header_greeting %}
+<p class="greeting header-greeting">{{ t('client.greeting', name=first_name) }}</p>
+{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>{{ t('client.title') }}</h1>
+</section>
+{% if photos %}
+<ul id="photo-list" class="photo-grid">
+  {% for photo in photos %}
+  <li id="photo-{{ photo.id }}" class="photo-item">
+    <img src="{{ url_for('client.photo_image', lang=lang, photo_id=photo.id) }}" alt="{{ photo.name }}" loading="lazy">
+    <form method="post" action="{{ url_for('client.set_like', lang=lang, photo_id=photo.id) }}" class="like-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if photo.liked_by_me %}
+      <input type="hidden" name="liked" value="false">
+      <button type="submit" class="like liked" aria-pressed="true">&hearts; {{ t('client.liked') }}</button>
+      {% else %}
+      <input type="hidden" name="liked" value="true">
+      <button type="submit" class="like" aria-pressed="false">&#9825; {{ t('client.like') }}</button>
+      {% endif %}
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>{{ t('client.empty') }}</p>
+{% endif %}
+{% if next_cursor %}
+<p class="center"><a class="button-secondary" data-load-more="photo-list" href="{{ url_for('client.client_area', lang=lang, cursor=next_cursor) }}">{{ t('common.load_more') }}</a></p>
+{% endif %}
+<script src="{{ url_for('static', filename='js/load-more.js') }}" defer></script>
+{% endblock %}

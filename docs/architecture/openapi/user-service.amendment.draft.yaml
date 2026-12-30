@@ -1,0 +1,136 @@
+# ===========================================================================
+# APPLIED on 2026-12-01 to user-service.yaml (version 1.1.0). Kept for history; do not implement from this file.
+# This is a DELTA proposal against docs/architecture/openapi/user-service.yaml (Accepted).
+# It is not a standalone contract: it lists the operations to add or change, and the
+# text changes to make. It is merged into user-service.yaml only after the owner approves
+# ADR-0009, ADR-0010, ADR-0011 and docs/architecture/services/user-service-amendments.md.
+# Date: 2026-12-01. Architect proposal. Owner approval: pending.
+# ===========================================================================
+openapi: 3.0.3
+info:
+  title: Good Neighbors user-service API - AMENDMENT DRAFT (not approved)
+  version: 1.1.0-draft
+  description: |
+    DRAFT, NOT APPROVED. Delta against user-service.yaml 1.0.0.
+    Covers: DELETE /api/v1/users/{userId} (OQ-021, ADR-0011); duplicate e-mail gets the success response
+    (OQ-044, ADR-0010); password change keeps the presenting token (OQ-038, ADR-0009); last-admin guard
+    (OQ-041); counter not reset on unblock (OQ-014); special-character rule (OQ-043); address removed (OQ-009).
+
+# ---------------------------------------------------------------------------
+# A. Changes to existing operations (text and responses). Apply to user-service.yaml.
+# ---------------------------------------------------------------------------
+x-changes:
+  - id: C-1
+    operation: POST /api/v1/users
+    decision: ADR-0010 (OQ-044, BR-52, AC-7, AC-58)
+    change: >-
+      Remove the 409 response for an anonymous or USER-token self-registration with an e-mail already in use.
+      A duplicate e-mail returns 201 with the same schema as a success (UserResponse, role USER, status ACTIVE).
+      The returned id is a new UUID that is not stored. Keep 409 EMAIL_ALREADY_REGISTERED for an ADMIN-token
+      creation (Q5 in the final report; OQ-077 c).
+  - id: C-2
+    operation: PATCH /api/v1/users/{userId}
+    decision: ADR-0010 (OQ-044, BR-52, AC-41); ADR-0011 is not involved; amendment item 1 (OQ-041, BR-54, AC-85)
+    change: >-
+      Remove the 409 response for an e-mail already used by another account. The response is 200 with the caller's
+      self view and the stored (unchanged) e-mail. Add a 403 ACCESS_DENIED response: the caller is an ADMIN and the
+      target is the last other active ADMIN and the request blocks it or sets role to USER. Nothing changes.
+      Remove the address property and the address text from the description (OQ-009).
+      Remove the sentence "Setting it to ACTIVE resets failedLoginAttempts to 0" (OQ-014).
+  - id: C-3
+    operation: PUT /api/v1/users/{userId}/password
+    decision: ADR-0009 (OQ-038, BR-55, AC-53, AC-54, AC-90, AC-91)
+    change: >-
+      Replace "All tokens of the user are ended by a successful change" with: all tokens of the user are ended except
+      the token presented with the request, when that token belongs to the user. An ADMIN reset ends all tokens of
+      the target user. The token used for the change stays valid, so the caller keeps its session. Remove the
+      statement that the caller's own token ends (design OI-3).
+  - id: C-4
+    component: PasswordPolicy text (lines 450 and 451 of user-service.yaml)
+    decision: OQ-043, BR-13, AC-92
+    change: >-
+      Replace "any printable character that is not a letter or digit" with: a special character is one of the
+      printable ASCII punctuation characters (! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~).
+      A space and any non-ASCII character are not special. Remove "(ASSUMPTION design OI-11)".
+  - id: C-5
+    component: Address schema and every address property
+    decision: OQ-009, BR-2, BR-27, AC-38
+    change: >-
+      Remove the Address schema (line 476 onward), and the address property from UserView, AdminUserView,
+      UserCreateRequest and UserUpdateRequest (lines 513, 539, 582, 607). Remove address from the optional-field text
+      (line 565) and from the PATCH description (line 148). A client that still sends address gets it ignored
+      (design section 3.4); the response has no address key.
+
+# ---------------------------------------------------------------------------
+# B. New operation: DELETE /api/v1/users/{userId} (ADR-0011, OQ-021, BR-53, AC-80 to AC-83)
+# ---------------------------------------------------------------------------
+paths:
+  /api/v1/users/{userId}:
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete a user account (ADMIN only, hard delete)
+      description: |
+        DRAFT, NOT APPROVED (ADR-0011). An ADMIN deletes another user's account. The account row and its tokens are
+        removed. The response is 200 with a JSON body, because 204 is not in the confirmed status code set (OQ-037).
+        Other services keep the ID as a stale reference (ADR-0011, decision 6).
+        Refusals (checked in this order, after authentication and the malformed-ID check):
+        - a USER token: 403 ACCESS_DENIED, for its own account or another (AC-81);
+        - an ADMIN deleting their own account: 403 ACCESS_DENIED (Q6, OQ-078 a);
+        - an ADMIN deleting the last other active ADMIN: 403 ACCESS_DENIED (Q6, OQ-078 b);
+        - an unknown user ID: 404 USER_NOT_FOUND (AC-83); a malformed ID is 404 USER_NOT_FOUND for every role.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: The account was deleted (AC-80). Its tokens no longer validate and its login is refused.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The ID of the deleted account.
+                  deleted:
+                    type: boolean
+                    enum: [true]
+                example:
+                  id: 3f8a2c1e-9d4b-4e7a-8f10-2b6c5d7e9a01
+                  deleted: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+# ---------------------------------------------------------------------------
+# C. Error codes: no new code in this amendment.
+# EMAIL_ALREADY_REGISTERED stays in Error.code (still used for an ADMIN-token creation, C-1).
+# ACCESS_DENIED (403) covers the last-admin and self-delete refusals; no detail code is added.
+# ---------------------------------------------------------------------------
+x-error-codes-unchanged:
+  - VALIDATION_FAILED
+  - AUTHENTICATION_REQUIRED
+  - AUTHENTICATION_FAILED
+  - ACCESS_DENIED
+  - USER_NOT_FOUND
+  - NOT_FOUND
+  - METHOD_NOT_ALLOWED
+  - EMAIL_ALREADY_REGISTERED
+  - UNSUPPORTED_MEDIA_TYPE
+  - SERVICE_UNAVAILABLE
+  - INTERNAL_ERROR
+
+# ---------------------------------------------------------------------------
+# D. The $ref targets used in section B (#/components/parameters/UserId and
+#    #/components/responses/{Unauthorized, Forbidden, NotFound, ServiceUnavailable}) are defined in
+#    user-service.yaml. This delta does not redefine them. It is not valid as a standalone document.
+# ---------------------------------------------------------------------------

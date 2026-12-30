@@ -1,0 +1,675 @@
+# ===========================================================================
+# SUPERSEDED on 2026-12-01 by photo-service.yaml (accepted contract). Kept for history; do not implement from this file.
+# Proposed by the architect on 2026-12-01 for REQ-002 (Draft).
+# Design: docs/architecture/services/photo-service.md. Decisions: ADR-0007, ADR-0008 (both Proposed).
+# ===========================================================================
+openapi: 3.0.3
+info:
+  title: Good Neighbors photo-service API - DRAFT (not approved)
+  version: 0.1.0-draft
+  description: |
+    DRAFT, NOT APPROVED. REST API of the photo-service (REQ-002, Photo Sharing).
+    Conventions: docs/architecture/overview.md (error body, status codes). Only the confirmed status code
+    set is used: 200, 201, 400, 401, 403, 404, 405, 409, 415, 500, 503 (OQ-037). There is no 204 and no 413.
+    All bodies are JSON (ADR-0001). File content is base64 text inside JSON (ADR-0008).
+    Tokens are validated by calling GET /api/v1/users/me on user-service (ADR-0007, overview proposal section 3).
+    Unknown fields in a request body are ignored (overview 3.2). Unknown query parameters are ignored.
+    A malformed photo ID (not a UUID) is 404 PHOTO_NOT_FOUND for every role, after authentication.
+    A USER who asks for a well-formed photo ID that is not selected to them gets 403, whether or not the photo exists.
+servers:
+  - url: http://localhost:8002
+    description: Local development (proposed port)
+security:
+  - bearerAuth: []
+tags:
+  - name: Photos
+  - name: Likes
+  - name: System
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      security: []
+      summary: Health check (ASSUMPTION, as in user-service)
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/photos:
+    get:
+      tags: [Photos]
+      operationId: listPhotos
+      summary: List the photos visible to the caller, newest first, 10 per page
+      description: |
+        USER: photos whose selectedUserId is the caller (BR-6). ADMIN: photos the caller uploaded (BR-4).
+        Order: uploadedAt descending, then id descending (BR-15). Page size is 10 (BR-16). No limit parameter.
+        Keyset cursor: nextCursor is null on the last page (BR-17: no wrap-around).
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from a previous nextCursor.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page of photos (AC-4, AC-5, AC-15).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Photos]
+      operationId: uploadPhoto
+      summary: Upload a photo (ADMIN only)
+      description: |
+        ADMIN only (BR-2). A USER token gets 403 before the body is read (AC-2).
+        Order of checks: authentication (401), role (403), body (400), selectedUserId existence and role
+        (400 NOT_SELECTABLE, AC-13), then the file is stored. Nothing is stored when any check fails (AC-12).
+        Format is checked by magic bytes, JPEG or PNG only. Size at most 10,000,000 bytes (BR-11, AC-12).
+        A refused file gets 400 with detail UNSUPPORTED_FILE_FORMAT or FILE_TOO_LARGE on contentBase64 (ADR-0008).
+        A missing name gets 400 (AC-23).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoCreateRequest'
+      responses:
+        '201':
+          description: Photo stored (AC-1, AC-22). Returns the ADMIN view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhoto
+      summary: View one photo (BR-7)
+      description: |
+        Visible to the uploader ADMIN (ADMIN view) and to the selected USER (USER view). Another USER: 403 (AC-7).
+        Another ADMIN: 403 (BR-4). Well-formed unknown ID: 404 for ADMIN, 403 for USER.
+      responses:
+        '200':
+          description: The photo, in the view of the caller's role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Photos]
+      operationId: updatePhoto
+      summary: Change the name or the selected user (ADMIN uploader only)
+      description: |
+        selectedUserId set to a USER account changes the selected user (AC-14). selectedUserId null removes the
+        selected user; this is how access is revoked (BR-12, AC-21) [ASSUMPTION, OQ-082 a]. The previous selected
+        user's likes on this photo are deleted [PROPOSAL, OQ-069]. The place in the order does not change.
+        A USER gets 403 (AC-18). Another ADMIN gets 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoUpdateRequest'
+      responses:
+        '200':
+          description: Updated photo (ADMIN view).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Photos]
+      operationId: deletePhoto
+      summary: Delete a photo and its likes (ADMIN uploader only)
+      description: The photo is no longer visible to anyone, and its likes are deleted (BR-23, AC-19).
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/content:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhotoContent
+      summary: Get the photo file as base64 inside JSON
+      description: Same visibility as GET /photos/{photoId}. The only call that returns file content (ADR-0008).
+      responses:
+        '200':
+          description: File content.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/file:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    put:
+      tags: [Photos]
+      operationId: replacePhotoFile
+      summary: Replace the file of a photo (ADMIN uploader only)
+      description: |
+        The new file must meet BR-11 (AC-20). Likes, selected user and place in the order are kept (BR-24).
+        A refused file leaves the photo unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoFileReplaceRequest'
+      responses:
+        '200':
+          description: Replaced (ADMIN view).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/neighbours:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhotoNeighbours
+      summary: The photos before and after this one in the caller's order (BR-7, BR-17)
+      description: |
+        previous is the photo before this one in the order (newer); next is the one after it (older).
+        Both are taken from the caller's visible set. null when there is none (AC-16). Never wraps.
+      responses:
+        '200':
+          description: Neighbours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Neighbours'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/likes:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Likes]
+      operationId: getPhotoLikeCount
+      summary: The like count of a photo (ADMIN uploader only, BR-20)
+      description: The count only. Who liked the photo is not shown (out of scope, REQ-002).
+      responses:
+        '200':
+          description: Like count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/likes/me:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    put:
+      tags: [Likes]
+      operationId: likePhoto
+      summary: Like a photo (selected USER only; idempotent)
+      description: |
+        201 when a like is recorded; 200 when the caller had already liked it (BR-18, AC-8, AC-9).
+        A BLOCKED caller gets 401 (AC-11). A caller who is not the selected user gets 403 (AC-7). ADMIN gets 403.
+      responses:
+        '200':
+          description: The like already existed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '201':
+          description: The like was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Likes]
+      operationId: unlikePhoto
+      summary: Remove the caller's like (selected USER only; idempotent)
+      description: 200 whether or not a like existed (BR-19, AC-10).
+      responses:
+        '200':
+          description: The like is removed (or was absent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photo-likes:
+    get:
+      tags: [Likes]
+      operationId: listLikedPhotosOfUser
+      summary: Names of the photos a user liked, among the caller's uploads (ADMIN only, BR-20, AC-17)
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          description: The USER account whose likes are listed.
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page (10 per page, same cursor rules as the photo list).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedPhotoPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque token from user-service POST /api/v1/sessions. Validated by user-service (ADR-0003).
+
+  parameters:
+    PhotoId:
+      name: photoId
+      in: path
+      required: true
+      description: Photo UUID. A malformed value is 404 PHOTO_NOT_FOUND.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationFailed:
+      description: Malformed body or invalid field (VALIDATION_FAILED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: No token, invalid, expired or BLOCKED token (AUTHENTICATION_REQUIRED or AUTHENTICATION_FAILED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated, but not allowed for this role or selection (ACCESS_DENIED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PhotoNotFound:
+      description: The photo does not exist, or the ID is malformed (PHOTO_NOT_FOUND).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: The request Content-Type is not application/json (UNSUPPORTED_MEDIA_TYPE, OQ-046).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: user-service could not be reached in time, or the database is busy (SERVICE_UNAVAILABLE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - AUTHENTICATION_REQUIRED
+                - AUTHENTICATION_FAILED
+                - ACCESS_DENIED
+                - PHOTO_NOT_FOUND
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - UNSUPPORTED_MEDIA_TYPE
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            requestId:
+              type: string
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          enum:
+            - REQUIRED
+            - INVALID
+            - TOO_LONG
+            - UNSUPPORTED_FILE_FORMAT
+            - FILE_TOO_LARGE
+            - NOT_SELECTABLE
+        message:
+          type: string
+          description: Never contains file content, a token or a password.
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    DeletedResult:
+      type: object
+      required: [id, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          enum: [true]
+
+    PhotoBase:
+      type: object
+      required: [id, name, contentType, sizeBytes, uploadedAt, selectedUserId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Required. 1 to 128 characters after trimming [ASSUMPTION, OQ-081].
+          minLength: 1
+          maxLength: 128
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10000000
+        uploadedAt:
+          type: string
+          format: date-time
+          description: UTC, ISO 8601 with Z. Order key (BR-15).
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The USER account the photo is shown to, or null (BR-13).
+    Photo:
+      description: |
+        The view depends on the caller. USER view: likedByMe is present. ADMIN view (the uploader): uploadedByUserId
+        and likeCount are present. Fields that do not apply to the caller are not in the body.
+      allOf:
+        - $ref: '#/components/schemas/PhotoBase'
+        - type: object
+          properties:
+            likedByMe:
+              type: boolean
+            uploadedByUserId:
+              type: string
+              format: uuid
+            likeCount:
+              type: integer
+              minimum: 0
+    PhotoForAdmin:
+      allOf:
+        - $ref: '#/components/schemas/PhotoBase'
+        - type: object
+          required: [uploadedByUserId, likeCount]
+          properties:
+            uploadedByUserId:
+              type: string
+              format: uuid
+            likeCount:
+              type: integer
+              minimum: 0
+    PhotoPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Photo'
+        nextCursor:
+          type: string
+          nullable: true
+    Neighbours:
+      type: object
+      required: [previous, next]
+      properties:
+        previous:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Photo'
+        next:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Photo'
+    PhotoContent:
+      type: object
+      required: [contentBase64, contentType]
+      properties:
+        contentBase64:
+          type: string
+          description: Standard base64 of the file bytes.
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png]
+    PhotoCreateRequest:
+      type: object
+      required: [name, contentBase64]
+      description: Unknown fields are ignored.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        contentBase64:
+          type: string
+          maxLength: 13333336
+          description: Base64 of a JPEG or PNG file of at most 10,000,000 bytes (ADR-0008).
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional. A USER account. May be set later (BR-13, AC-22).
+    PhotoUpdateRequest:
+      type: object
+      description: At least one of name or selectedUserId is required. Unknown fields are ignored.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+    PhotoFileReplaceRequest:
+      type: object
+      required: [contentBase64]
+      description: Unknown fields are ignored.
+      properties:
+        contentBase64:
+          type: string
+          maxLength: 13333336
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Optional. Kept when absent [ASSUMPTION, OQ-081 c].
+    LikeState:
+      type: object
+      required: [photoId, liked]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        liked:
+          type: boolean
+    LikeCount:
+      type: object
+      required: [photoId, likeCount]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        likeCount:
+          type: integer
+          minimum: 0
+    LikedPhotoItem:
+      type: object
+      required: [photoId, name]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    LikedPhotoPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/LikedPhotoItem'
+        nextCursor:
+          type: string
+          nullable: true

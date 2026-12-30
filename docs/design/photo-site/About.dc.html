@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>About</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#26281F;background:#F5F3EC}
+a{color:#26281F;text-decoration:none}a:hover{color:#5E6B3A}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;box-sizing:border-box;display:flex;flex-direction:column">
+<nav style="display:flex;align-items:center;justify-content:space-between;padding:20px 64px;border-bottom:1px solid #DEDCCD">
+<a href="Main.dc.html" style="font-size:22px;font-weight:600">Studio Lumière</a>
+<div style="display:flex;gap:32px;font-size:16px">
+<a href="Gallery.dc.html">{{ t.navWorks }}</a>
+<a href="Packages.dc.html">{{ t.navPackages }}</a>
+<a href="About.dc.html" style="color:#5E6B3A">{{ t.navAbout }}</a>
+</div>
+<div style="display:flex;gap:12px;align-items:center">
+<button onClick="{{ toggle }}" aria-label="Change language" style="padding:10px 14px;border:1px solid #C9BE9F;border-radius:8px;background:#FFFFFF">{{ t.langToggle }}</button>
+<a href="Auth.dc.html" style="padding:10px 18px;border:1px solid #26281F;border-radius:8px">{{ t.signIn }}</a>
+</div>
+</nav>
+<section style="display:flex;gap:64px;padding:64px;flex:1;align-items:flex-start">
+<img src="images/about-portrait.png" alt="Photographer portrait" style="width:420px;aspect-ratio:3/4;object-fit:cover;object-position:center 30%;border-radius:12px;flex-shrink:0;display:block">
+<div style="flex:1;display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-size:44px;font-weight:600">Iryna Nikiforova</h1>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#3A3D30">{{ t.bio1 }}</p>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#3A3D30">{{ t.bio2 }}</p>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#3A3D30">{{ t.bio3 }}</p>
+<p style="margin:0;font-size:18px;line-height:1.6;color:#3A3D30">{{ t.bio4 }}</p>
+<div style="display:flex;gap:48px;margin-top:8px">
+<div><div style="font-size:36px;font-weight:600">[N]</div><div style="font-size:15px;color:#5C5F4E">{{ t.statSessions }}</div></div>
+<div><div style="font-size:36px;font-weight:600">[N]</div><div style="font-size:15px;color:#5C5F4E">{{ t.statYears }}</div></div>
+<div><div style="font-size:36px;font-weight:600">[N]</div><div style="font-size:15px;color:#5C5F4E">{{ t.statClients }}</div></div>
+</div>
+<div style="display:flex;gap:16px;margin-top:16px">
+<a href="Packages.dc.html" style="padding:16px 28px;background:#26281F;color:#FFFFFF;border-radius:8px">{{ t.ctaPackage }}</a>
+<a href="Auth.dc.html" style="padding:16px 28px;border:1px solid #26281F;border-radius:8px">{{ t.ctaCabinet }}</a>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const LUMIERE_T = {
+en: {
+navWorks: "Works", navPackages: "Packages", navAbout: "About", signIn: "Sign in",
+langToggle: "FR", portrait: "Photographer portrait",
+bio1: "Hi, I'm Iryna, a family and portrait photographer based in Ottawa, Ontario. I specialize in capturing genuine emotions, meaningful connections, and the beauty of everyday moments.",
+bio2: "I offer family photography sessions in a studio or in the comfort of your own home, as well as individual portrait sessions. My approach is warm, natural, and personal, creating a relaxed atmosphere where you can feel comfortable and be yourself in front of the camera.",
+bio3: "I believe the most beautiful photographs are those that tell a story, reflect your personality, and capture authentic emotions rather than perfectly posed moments.",
+bio4: "Whether I'm photographing your family or creating an individual portrait, my goal is to create timeless, elegant images that you will treasure for years to come.",
+statSessions: "sessions", statYears: "years of experience", statClients: "happy clients",
+ctaPackage: "Choose a package", ctaCabinet: "Client area"
+},
+fr: {
+navWorks: "Œuvres", navPackages: "Forfaits", navAbout: "À propos", signIn: "Se connecter",
+langToggle: "EN", portrait: "Portrait du photographe",
+bio1: "Bonjour, je suis Iryna, photographe de famille et de portrait basée à Ottawa, en Ontario. Je me spécialise dans la capture d'émotions sincères, de liens authentiques et de la beauté des moments du quotidien.",
+bio2: "Je propose des séances photo de famille en studio ou au confort de votre domicile, ainsi que des séances portrait individuelles. Mon approche est chaleureuse, naturelle et personnelle : une atmosphère détendue dans laquelle vous vous sentez à l'aise et pouvez être vous-même devant l'objectif.",
+bio3: "Je crois que les plus belles photographies sont celles qui racontent une histoire, reflètent votre personnalité et capturent des émotions authentiques plutôt que des instants parfaitement posés.",
+bio4: "Qu'il s'agisse de photographier votre famille ou de réaliser un portrait individuel, mon objectif est de créer des images intemporelles et élégantes que vous chérirez pendant des années.",
+statSessions: "séances", statYears: "années d'expérience", statClients: "clients satisfaits",
+ctaPackage: "Choisir un forfait", ctaCabinet: "Espace client"
+}
+};
+class Component extends DCLogic {
+renderVals() {
+let lang = (this.state && this.state.lang) || 'en';
+try { const s = localStorage.getItem('lumiere-lang'); if (!(this.state && this.state.lang) && (s === 'en' || s === 'fr')) lang = s; } catch (e) {}
+const next = lang === 'en' ? 'fr' : 'en';
+return {
+t: LUMIERE_T[lang],
+toggle: () => {
+try { localStorage.setItem('lumiere-lang', next); } catch (e) {}
+this.setState({ lang: next });
+}
+};
+}
+}
+</script>
+</body>
+</html>

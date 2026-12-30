@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t('brand') }}{% endblock %}
+{% block header_class %} site-header--overlay{% endblock %}
+{% block main_class %} class="main-home"{% endblock %}
+{% block content %}
+{# Mockup Main.dc.html: full-width hero photo under the translucent menu, business card on the right. #}
+<section class="home-hero">
+  <img class="home-hero__photo" src="{{ url_for('static', filename='img/hero.png') }}" alt="{{ t('home.hero_alt') }}">
+  <div class="home-card">
+    <div class="home-card__intro">
+      <h1>{{ t('home.name') }}</h1>
+      <p class="lead">{{ t('home.role') }}</p>
+    </div>
+    <p><a class="button-primary" href="{{ url_for('pages.packages', lang=lang) }}">{{ t('home.cta_packages') }}</a></p>
+  </div>
+</section>
+{% endblock %}

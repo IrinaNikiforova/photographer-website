@@ -1,0 +1,124 @@
+# ===========================================================================
+# APPLIED on 2026-12-01. Superseded. Do not implement from this file.
+# The approved contract is docs/architecture/openapi/user-service.yaml, version 1.2.0 (additive).
+# Owner decisions Q1 to Q8 (2026-12-01) are recorded in ADR-0012 (Accepted).
+# Changes made when merging, against this draft:
+#   - The response of POST /api/v1/user-lookups is the full admin view (AdminUserView), not the narrow
+#     view below (owner decision Q4). The AccountLookupResult schema of this draft is not merged.
+#   - Caching: no Cache-Control header was added (open decision Q9 in ADR-0012).
+# The rest of this file (request schema, error responses, match rule) is merged unchanged in substance.
+# ===========================================================================
+openapi: 3.0.3
+info:
+  title: Good Neighbors user-service API - SUPPORT LOOKUP DRAFT (not approved)
+  version: 1.2.0-draft
+  description: |
+    DRAFT, NOT APPROVED. Delta against user-service.yaml 1.1.0.
+    Adds POST /api/v1/user-lookups: an ADMIN finds at most one account by its exact e-mail (ADR-0012, REQ-001 BR-56 to be assigned by the BA).
+    The response to a duplicate e-mail on self-registration and e-mail change is unchanged (ADR-0010).
+
+paths:
+  /api/v1/user-lookups:
+    post:
+      tags: [Users]
+      operationId: lookUpUserByEmail
+      summary: Find an account by its exact e-mail (ADMIN only, support)
+      description: |
+        Support lookup for a registrant who cannot log in (ADR-0012). An ADMIN finds the account behind an e-mail address.
+        - Exact match only. The whole trimmed value must equal the stored e-mail. Matching is case-insensitive, as in the unique e-mail rule (BR-7).
+          No partial match, prefix, wildcard or list. The request has no other filter.
+        - Found: 200 with the narrow view (id, email, role, accountStatus, createdAt). The result is never a list.
+        - Not found: 404 USER_NOT_FOUND. The message does not repeat the e-mail.
+        - A BLOCKED account is found (BR-23). A deleted account is not found (ADR-0011).
+        - No token: 401. Invalid, expired or BLOCKED token: 401. A USER token gets 403 for every e-mail value, whether or not an account matches,
+          so the USER role cannot test addresses.
+        - A missing or malformed e-mail (the registration rule of the Email schema) gets 400 VALIDATION_FAILED, field email.
+        - The operation writes nothing. Passwords, password hashes and tokens are never returned (BR-8).
+        - Check order: authentication (401), role (403), content type (415), body validation (400), lookup (200 or 404).
+        - The e-mail value is not logged (design section 10 and the CLAUDE.md logging rule).
+        Other methods on this path return 405 METHOD_NOT_ALLOWED with Allow: POST.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountLookupRequest'
+      responses:
+        "200":
+          description: Exactly one account has this e-mail (exact, case-insensitive match).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountLookupResult'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/LookupNotFound'
+        "415":
+          $ref: '#/components/responses/UnsupportedMediaType'
+        "503":
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  responses:
+    LookupNotFound:
+      description: |
+        No account has this e-mail. The same response is given to an ADMIN for any address that is not registered.
+        This response is only reachable with an ADMIN token; a USER token gets 403 (see the operation).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: USER_NOT_FOUND
+              message: User not found.
+              requestId: 7f2c1d0e-4b1a-4f0e-9a7e-2d1f5c0b9e18
+
+  schemas:
+    AccountLookupRequest:
+      type: object
+      description: |
+        Exact e-mail to find. Unknown fields are ignored (design section 3.4).
+        The value is trimmed before matching. Matching is case-insensitive (same rule as BR-7 and the unique index).
+      required: [email]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+      example:
+        email: ann@example.com
+
+    AccountLookupResult:
+      type: object
+      description: |
+        Narrow view for support (ADR-0012, decision 4). Shows what is needed to find and assess an account.
+        Excludes firstName, lastName, dateOfBirth, phoneNumber and failedLoginAttempts: an ADMIN reads those with
+        GET /api/v1/users/{userId}. Never contains a password, a password hash or a token (BR-8).
+      required: [id, email, role, accountStatus, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The real ID of the account. Unlike the id of an unstored registration response (ADR-0010), this ID can be used later.
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation time in UTC. Read-only.
+          example: "2026-11-11T16:27:00Z"
+      example:
+        id: 3f8a2c1e-9d4b-4e7a-8f10-2b6c5d7e9a01
+        email: ann@example.com
+        role: USER
+        accountStatus: ACTIVE
+        createdAt: "2026-11-11T16:27:00Z"

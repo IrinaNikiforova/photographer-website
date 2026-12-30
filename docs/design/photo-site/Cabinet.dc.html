@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client area</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#26281F;background:#F5F3EC}
+a{color:#26281F;text-decoration:none}a:hover{color:#5E6B3A}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;box-sizing:border-box;display:flex;flex-direction:column">
+<nav style="display:flex;align-items:center;justify-content:space-between;padding:20px 64px;border-bottom:1px solid #DEDCCD">
+<a href="Main.dc.html" style="font-size:22px;font-weight:600">Studio Lumière</a>
+<div style="font-size:16px;color:#5C5F4E">{{ t.greeting }}</div>
+<div style="display:flex;gap:12px;align-items:center">
+<button onClick="{{ toggle }}" aria-label="Change language" style="padding:10px 14px;border:1px solid #C9BE9F;border-radius:8px;background:#FFFFFF">{{ t.langToggle }}</button>
+<a href="Auth.dc.html" style="padding:10px 18px;border:1px solid #26281F;border-radius:8px">{{ t.logout }}</a>
+</div>
+</nav>
+<section style="padding:32px 64px 16px;display:flex;flex-direction:column;gap:8px">
+<h1 style="margin:0;font-size:36px;font-weight:600">{{ t.title }}</h1>
+<div style="font-size:16px;color:#5C5F4E">{{ t.sessionMeta }}</div>
+</section>
+<section style="padding:16px 64px;display:flex;align-items:center;justify-content:space-between">
+<div style="display:flex;gap:12px">
+<button style="padding:10px 18px;border-radius:999px;border:1px solid #26281F;background:#26281F;color:#FFFFFF">{{ t.fAll }}</button>
+</div>
+</section>
+<section style="padding:16px 64px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;flex:1">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div data-picture-slot aria-label="Photo 1" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }} 1</div>
+<div style="display:flex;justify-content:flex-start">
+<button aria-label="{{ t.like }}" style="padding:8px 12px;border-radius:8px;border:1px solid #5E6B3A;background:#5E6B3A;color:#FFFFFF">♥ {{ t.liked }}</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div data-picture-slot aria-label="Photo 2" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }} 2</div>
+<div style="display:flex;justify-content:flex-start">
+<button aria-label="{{ t.like }}" style="padding:8px 12px;border-radius:8px;border:1px solid #C9BE9F;background:transparent">♡ {{ t.like }}</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div data-picture-slot aria-label="Photo 3" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }} 3</div>
+<div style="display:flex;justify-content:flex-start">
+<button aria-label="{{ t.like }}" style="padding:8px 12px;border-radius:8px;border:1px solid #5E6B3A;background:#5E6B3A;color:#FFFFFF">♥ {{ t.liked }}</button>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div data-picture-slot aria-label="Photo 4" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }} 4</div>
+<div style="display:flex;justify-content:flex-start">
+<button aria-label="{{ t.like }}" style="padding:8px 12px;border-radius:8px;border:1px solid #C9BE9F;background:transparent">♡ {{ t.like }}</button>
+</div>
+</div>
+</section>
+<div style="display:flex;justify-content:center;padding:16px 64px 32px">
+<button style="padding:12px 24px;border-radius:8px;background:#26281F;color:#FFFFFF">{{ t.loadMore }}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const LUMIERE_T = {
+en: {
+greeting: "Hello, [NAME]", logout: "Sign out", langToggle: "FR",
+title: "My photo session", sessionMeta: "[DATE] · Family package · 60 min",
+fAll: "All photos", photo: "Photo", like: "Like", liked: "Liked", loadMore: "Load more"
+},
+fr: {
+greeting: "Bonjour, [NOM]", logout: "Se déconnecter", langToggle: "EN",
+title: "Ma séance photo", sessionMeta: "[DATE] · Forfait Famille · 60 min",
+fAll: "Toutes les photos", photo: "Photo", like: "J'aime", liked: "Aimé", loadMore: "Voir plus"
+}
+};
+class Component extends DCLogic {
+renderVals() {
+let lang = (this.state && this.state.lang) || 'en';
+try { const s = localStorage.getItem('lumiere-lang'); if (!(this.state && this.state.lang) && (s === 'en' || s === 'fr')) lang = s; } catch (e) {}
+const next = lang === 'en' ? 'fr' : 'en';
+return {
+t: LUMIERE_T[lang],
+toggle: () => {
+try { localStorage.setItem('lumiere-lang', next); } catch (e) {}
+this.setState({ lang: next });
+}
+};
+}
+}
+</script>
+</body>
+</html>

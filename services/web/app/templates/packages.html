@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('packages.title') }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>{{ t('packages.title') }}</h1>
+  <p class="lead">{{ t('packages.lead') }}</p>
+</section>
+{% if packages %}
+<ul id="packages-list" class="cards">
+  {% for package in packages %}
+  <li class="card">
+    <h2>{{ package.name }}</h2>
+    <p>{{ package.description }}</p>
+    <p class="price">{{ t('packages.price', amount=package.price_cad) }}</p>
+    <p class="meta">{{ t('packages.duration') }}: {{ t('packages.minutes', minutes=package.duration_hours * 60 + package.duration_minutes) }}</p>
+    <p class="meta">{{ t('packages.people') }}: {% if package.people_min is not none and package.people_max is not none %}{{ package.people_min }}&ndash;{{ package.people_max }}{% else %}{{ t('packages.people_on_request') }}{% endif %}</p>
+    {% if package.discount %}
+    <p class="meta">{{ t('packages.discount') }}: {% if package.discount.kind == 'PERCENT' %}{{ t('packages.discount_percent', value=package.discount.value) }}{% else %}{{ t('packages.discount_fixed', value=package.discount.value) }}{% endif %}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>{{ t('packages.empty') }}</p>
+{% endif %}
+{% if next_cursor %}
+<p class="center"><a class="button-secondary" data-load-more="packages-list" href="{{ url_for('pages.packages', lang=lang, cursor=next_cursor) }}">{{ t('common.load_more') }}</a></p>
+{% endif %}
+{% if not signed_in %}
+<section class="sign-in-step">
+  <h2>{{ t('packages.sign_in_title') }}</h2>
+  <p>{{ t('packages.sign_in_text') }}</p>
+  <p><a class="button-primary" href="{{ url_for('pages.sign_in', lang=lang) }}">{{ t('nav.sign_in') }}</a></p>
+</section>
+{% endif %}
+<script src="{{ url_for('static', filename='js/load-more.js') }}" defer></script>
+{% endblock %}

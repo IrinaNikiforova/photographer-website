@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#26281F;background:#F5F3EC}
+a{color:#26281F;text-decoration:none}a:hover{color:#5E6B3A}
+button{font:inherit;cursor:pointer}
+.nav-drop:hover .nav-menu{display:block !important}
+.nav-menu a:hover{background:#F5F3EC;color:#5E6B3A}
+</style>
+</helmet>
+<div style="width:1280px;min-height:1280px;box-sizing:border-box;display:flex;flex-direction:column;background:#F5F3EC;overflow:visible">
+<nav style="position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:20px 64px;background:rgba(245,243,236,0.92);border-bottom:1px solid #DEDCCD">
+<a href="Main.dc.html" style="font-size:22px;font-weight:600">Studio Lumière</a>
+<div style="display:flex;gap:32px;font-size:16px;align-items:flex-start">
+<div class="nav-drop" style="position:relative">
+<a href="Packages.dc.html" style="display:block;padding:4px 0">{{ t.navPackages }} ▾</a>
+<div class="nav-menu" style="display:none;position:absolute;top:100%;left:-12px;min-width:240px;background:#FFFFFF;border:1px solid #DEDCCD;border-radius:8px;box-shadow:0 8px 24px rgba(38,40,31,0.12);padding:8px 0;z-index:3">
+<a href="Packages.dc.html" style="display:block;padding:10px 16px;font-size:15px">{{ t.pPortrait }}</a>
+<a href="Packages.dc.html" style="display:block;padding:10px 16px;font-size:15px">{{ t.pFamilyHome }}</a>
+<a href="Packages.dc.html" style="display:block;padding:10px 16px;font-size:15px">{{ t.pFamilyStudio }}</a>
+</div>
+</div>
+<a href="About.dc.html">{{ t.navAbout }}</a>
+</div>
+<div style="display:flex;gap:12px;align-items:center">
+<button onClick="{{ toggle }}" aria-label="Change language" style="padding:10px 14px;border:1px solid #C9BE9F;border-radius:8px;background:#FFFFFF">{{ t.langToggle }}</button>
+<a href="Auth.dc.html" style="padding:10px 18px;border:1px solid #26281F;border-radius:8px">{{ t.signIn }}</a>
+<a href="Auth.dc.html" style="padding:10px 18px;background:#5E6B3A;color:#FFFFFF;border-radius:8px">{{ t.signUp }}</a>
+</div>
+</nav>
+<header style="position:relative;height:720px;flex-shrink:0">
+<img src="images/hero.png" alt="Hero photo" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;display:block">
+</header>
+<section style="padding:48px 64px 16px;display:flex;flex-direction:column;gap:32px">
+<h2 style="margin:0;font-size:36px;font-weight:600">{{ t.packagesTitle }}</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">
+<article style="display:flex;flex-direction:column;gap:16px;padding:24px;border:1px solid #DEDCCD;border-radius:12px;background:#FFFFFF">
+<div data-picture-slot aria-label="Portrait package photo" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }}</div>
+<h3 style="margin:0;font-size:24px;font-weight:600">{{ t.pPortrait }}</h3>
+<p style="margin:0;font-size:15px;color:#5C5F4E">{{ t.dPortrait }}</p>
+<a href="Packages.dc.html" style="margin-top:auto;padding:12px;text-align:center;border:1px solid #26281F;border-radius:8px">{{ t.ctaPackage }}</a>
+</article>
+<article style="display:flex;flex-direction:column;gap:16px;padding:24px;border:1px solid #DEDCCD;border-radius:12px;background:#FFFFFF">
+<div data-picture-slot aria-label="Family at home package photo" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }}</div>
+<h3 style="margin:0;font-size:24px;font-weight:600">{{ t.pFamilyHome }}</h3>
+<p style="margin:0;font-size:15px;color:#5C5F4E">{{ t.dFamilyHome }}</p>
+<a href="Packages.dc.html" style="margin-top:auto;padding:12px;text-align:center;border:1px solid #26281F;border-radius:8px">{{ t.ctaPackage }}</a>
+</article>
+<article style="display:flex;flex-direction:column;gap:16px;padding:24px;border:1px solid #DEDCCD;border-radius:12px;background:#FFFFFF">
+<div data-picture-slot aria-label="Family in studio package photo" style="aspect-ratio:4/5;background:#E6DFCD;color:#5C5F4E;display:flex;align-items:center;justify-content:center;border-radius:12px">{{ t.photo }}</div>
+<h3 style="margin:0;font-size:24px;font-weight:600">{{ t.pFamilyStudio }}</h3>
+<p style="margin:0;font-size:15px;color:#5C5F4E">{{ t.dFamilyStudio }}</p>
+<a href="Packages.dc.html" style="margin-top:auto;padding:12px;text-align:center;border:1px solid #26281F;border-radius:8px">{{ t.ctaPackage }}</a>
+</article>
+</div>
+</section>
+<footer style="margin-top:auto;display:flex;justify-content:space-between;padding:24px 64px;border-top:1px solid #DEDCCD;font-size:15px;color:#5C5F4E">
+<div>@Studio</div>
+<div>© Studio Lumière</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1640}}'>
+const LUMIERE_T = {
+en: {
+navPackages: "Packages", navAbout: "About", signIn: "Sign in", signUp: "Register",
+langToggle: "FR", heroPhoto: "Hero photo", packagesTitle: "Packages",
+pPortrait: "Portrait", dPortrait: "Individual studio session, up to 1 hour.",
+pFamilyHome: "Family at home", dFamilyHome: "Family photo session at your home.",
+pFamilyStudio: "Family in studio", dFamilyStudio: "Family photo session in our photo studio.",
+ctaPackage: "Choose package", photo: "Photo"
+},
+fr: {
+navPackages: "Forfaits", navAbout: "À propos", signIn: "Se connecter", signUp: "S'inscrire",
+langToggle: "EN", heroPhoto: "Photo principale", packagesTitle: "Forfaits",
+pPortrait: "Portrait", dPortrait: "Séance individuelle en studio, jusqu'à 1 heure.",
+pFamilyHome: "Famille à domicile", dFamilyHome: "Séance photo de famille à votre domicile.",
+pFamilyStudio: "Famille en studio", dFamilyStudio: "Séance photo de famille dans notre studio.",
+ctaPackage: "Choisir ce forfait", photo: "Photo"
+}
+};
+class Component extends DCLogic {
+renderVals() {
+let lang = (this.state && this.state.lang) || 'en';
+try { const s = localStorage.getItem('lumiere-lang'); if (!(this.state && this.state.lang) && (s === 'en' || s === 'fr')) lang = s; } catch (e) {}
+const next = lang === 'en' ? 'fr' : 'en';
+return {
+t: LUMIERE_T[lang],
+toggle: () => {
+try { localStorage.setItem('lumiere-lang', next); } catch (e) {}
+this.setState({ lang: next });
+}
+};
+}
+}
+</script>
+</body>
+</html>

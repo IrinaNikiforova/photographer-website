@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "good-neighbors-qa"
+version = "0.1.0"
+description = "Automated tests for the Good Neighbors MVP (black-box harness, ADR-0006)"
+requires-python = ">=3.12"
+dependencies = [
+    "pytest>=8.2,<9",
+    "pytest-playwright>=0.5,<1",
+    "PyYAML>=6.0,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6,<1",
+    "mypy>=1.10,<2",
+    "types-PyYAML>=6.0",
+]
+
+# The harness is not a distributable package. Dependencies only.
+[tool.setuptools]
+packages = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "test-results"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["config", "clients", "data", "pages", "support", "tests", "conftest.py"]
+exclude = ["\\.venv"]
+
+[[tool.mypy.overrides]]
+module = ["playwright.*", "pytest_playwright.*"]
+ignore_missing_imports = true

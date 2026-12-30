@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.about') }}{% endblock %}
+{% block content %}
+{# Mockup About.dc.html. The statistics and the contact placeholders are left out: the owner has not supplied them (OQ-146). #}
+<section class="about">
+  <img class="about-portrait" src="{{ url_for('static', filename='img/about-portrait.png') }}" alt="{{ t('about_portrait_alt') }}">
+  <div class="about-text">
+    <h1>{{ t('about_name') }}</h1>
+    <p>{{ t('about_bio_1') }}</p>
+    <p>{{ t('about_bio_2') }}</p>
+    <p>{{ t('about_bio_3') }}</p>
+    <p>{{ t('about_bio_4') }}</p>
+    <div class="about-actions">
+      <a class="button-primary" href="{{ url_for('pages.packages', lang=lang) }}">{{ t('about_cta_packages') }}</a>
+      <a class="button-secondary" href="{{ url_for('client.client_area', lang=lang) }}">{{ t('about_cta_client') }}</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

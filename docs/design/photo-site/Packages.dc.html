@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Packages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#26281F;background:#F5F3EC}
+a{color:#26281F;text-decoration:none}a:hover{color:#5E6B3A}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1280px;height:900px;box-sizing:border-box;display:flex;flex-direction:column">
+<nav style="display:flex;align-items:center;justify-content:space-between;padding:20px 64px;border-bottom:1px solid #DEDCCD">
+<a href="Main.dc.html" style="font-size:22px;font-weight:600">Studio Lumière</a>
+<div style="display:flex;gap:32px;font-size:16px">
+<a href="Gallery.dc.html">{{ t.navWorks }}</a>
+<a href="Packages.dc.html" style="color:#5E6B3A">{{ t.navPackages }}</a>
+<a href="About.dc.html">{{ t.navAbout }}</a>
+</div>
+<div style="display:flex;gap:12px;align-items:center">
+<button onClick="{{ toggle }}" aria-label="Change language" style="padding:10px 14px;border:1px solid #C9BE9F;border-radius:8px;background:#FFFFFF">{{ t.langToggle }}</button>
+<a href="Auth.dc.html" style="padding:10px 18px;border:1px solid #26281F;border-radius:8px">{{ t.signIn }}</a>
+</div>
+</nav>
+<section style="padding:40px 64px 20px;display:flex;flex-direction:column;gap:12px">
+<h1 style="margin:0;font-size:44px;font-weight:600">{{ t.title }}</h1>
+<p style="margin:0;font-size:18px;color:#5C5F4E">{{ t.lead }}</p>
+</section>
+<section style="padding:24px 64px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;flex:1">
+<article style="display:flex;flex-direction:column;gap:16px;padding:28px;border:1px solid #DEDCCD;border-radius:12px;background:#FFFFFF">
+<img src="images/portrait-1.jpg" alt="Portrait" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;display:block">
+<h2 style="margin:0;font-size:26px;font-weight:600">{{ t.pPortrait }}</h2>
+<p style="margin:0;font-size:16px;color:#5C5F4E">{{ t.dPortrait }}</p>
+<div style="font-size:36px;font-weight:600">[PRICE] CAD</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.duration }}: 60 min · {{ t.people }}: 1–2</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.discount }}: [DISCOUNT]</div>
+<button style="margin-top:auto;padding:14px;border-radius:8px;border:1px solid #26281F;background:transparent">{{ t.choose }}</button>
+</article>
+<article style="display:flex;flex-direction:column;gap:16px;padding:28px;border:2px solid #5E6B3A;border-radius:12px;background:#FFFFFF">
+<h2 style="margin:0;font-size:26px;font-weight:600">{{ t.pFamilyHome }}</h2>
+<p style="margin:0;font-size:16px;color:#5C5F4E">{{ t.dFamilyHome }}</p>
+<div style="font-size:36px;font-weight:600">[PRICE] CAD</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.duration }}: 60 min · {{ t.people }}: 2–4</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.discount }}: [DISCOUNT]</div>
+<button style="margin-top:auto;padding:14px;border-radius:8px;background:#5E6B3A;color:#FFFFFF;border:none">{{ t.choose }}</button>
+</article>
+<article style="display:flex;flex-direction:column;gap:16px;padding:28px;border:1px solid #DEDCCD;border-radius:12px;background:#FFFFFF">
+<h2 style="margin:0;font-size:26px;font-weight:600">{{ t.pFamilyStudio }}</h2>
+<p style="margin:0;font-size:16px;color:#5C5F4E">{{ t.dFamilyStudio }}</p>
+<div style="font-size:36px;font-weight:600">[PRICE] CAD</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.duration }}: 60 min · {{ t.people }}: [MIN]–[MAX]</div>
+<div style="font-size:15px;color:#5C5F4E">{{ t.discount }}: [DISCOUNT]</div>
+<button style="margin-top:auto;padding:14px;border-radius:8px;border:1px solid #26281F;background:transparent">{{ t.choose }}</button>
+</article>
+</section>
+<section style="padding:0 64px 40px;display:flex;align-items:center;justify-content:space-between;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<h2 style="margin:0;font-size:24px;font-weight:600">{{ t.pickTime }}</h2>
+<p style="margin:0;font-size:16px;color:#5C5F4E">{{ t.signInForTimes }}</p>
+</div>
+<a href="Auth.dc.html" style="padding:14px 22px;border-radius:8px;background:#5E6B3A;color:#FFFFFF">{{ t.signIn }}</a>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const LUMIERE_T = {
+en: {
+navWorks: "Works", navPackages: "Packages", navAbout: "About", signIn: "Sign in",
+langToggle: "FR", title: "Photo packages", lead: "Choose a package. A chosen package can be booked for a day and time you pick.",
+pPortrait: "Portrait", dPortrait: "Individual studio session, up to 1 hour.",
+pFamilyHome: "Family at home", dFamilyHome: "Family photo session at your home.",
+pFamilyStudio: "Family in studio", dFamilyStudio: "Family photo session in our photo studio.",
+duration: "Duration", people: "People", onRequest: "on request", discount: "Discount",
+choose: "Choose package", pickTime: "Available times", signInForTimes: "Sign in to see available times and book a session."
+},
+fr: {
+navWorks: "Œuvres", navPackages: "Forfaits", navAbout: "À propos", signIn: "Se connecter",
+langToggle: "EN", title: "Forfaits photo", lead: "Choisissez un forfait. Le forfait choisi se réserve pour le jour et l'heure de votre choix.",
+pPortrait: "Portrait", dPortrait: "Séance individuelle en studio, jusqu'à 1 heure.",
+pFamilyHome: "Famille à domicile", dFamilyHome: "Séance photo de famille à votre domicile.",
+pFamilyStudio: "Famille en studio", dFamilyStudio: "Séance photo de famille dans notre studio.",
+duration: "Durée", people: "Personnes", onRequest: "sur demande", discount: "Remise",
+choose: "Choisir ce forfait", pickTime: "Créneaux disponibles", signInForTimes: "Connectez-vous pour voir les créneaux disponibles et réserver une séance."
+}
+};
+class Component extends DCLogic {
+renderVals() {
+let lang = (this.state && this.state.lang) || 'en';
+try { const s = localStorage.getItem('lumiere-lang'); if (!(this.state && this.state.lang) && (s === 'en' || s === 'fr')) lang = s; } catch (e) {}
+const next = lang === 'en' ? 'fr' : 'en';
+return {
+t: LUMIERE_T[lang],
+toggle: () => {
+try { localStorage.setItem('lumiere-lang', next); } catch (e) {}
+this.setState({ lang: next });
+}
+};
+}
+}
+</script>
+</body>
+</html>

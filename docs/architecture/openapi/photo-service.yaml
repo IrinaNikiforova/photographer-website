@@ -1,0 +1,869 @@
+# Contract of photo-service (REQ-002). Accepted by owner 2026-12-01 (Q1, Q2, Q3, Q9, Q13).
+# Design: docs/architecture/services/photo-service.md (revision 12). Decisions: ADR-0007, ADR-0008 (Accepted).
+# Version 1.0.9 (2026-12-15, OQ-153, REQ-002 BR-27 and AC-29, owner decision 2026-12-15, approved by the user): text only.
+# The transport ceiling of the server is 16 MiB, 16,777,216 bytes. A body of 16,777,216 bytes or more is refused by the server
+# with its own plain-text 413, a known exception to BR-27 and AC-29. Bodies from 14,000,000 bytes up to 16,777,215 bytes
+# inclusive keep 400 FILE_TOO_LARGE on contentBase64. No status code, path, enum value or required field changed.
+# Version 1.0.8 (2026-12-15, OQ-122, REQ-002 BR-22 (m), owner decision 2026-12-15, approved by the user): text only.
+# In name, and in the name taken from fileName, spaces (U+0020) at the start and end are removed; other whitespace
+# characters are kept (for example U+00A0 no-break space, U+3000 ideographic space). Tab and the other control
+# characters are not removed; they are refused as INVALID on the field (rule 1). A blank name is a value that is empty
+# after removing U+0020 spaces only. A name made only of U+00A0 characters is not blank and is accepted.
+# Codes unchanged: upload gives REQUIRED on name for an empty or blank name; PATCH and the replacement give INVALID
+# on name. No status code, path, enum value, required field or schema changed.
+# Version 1.0.7 (2026-12-15, OQ-151, REQ-002 BR-11, owner decision 2026-12-15): text only, the meaning of sizeBytes changed.
+# sizeBytes is the size of the uploaded file, before metadata removal, on upload and on replacement. It was described as the
+# stored size in 1.0.6 and earlier. No status code, path, enum value or required field changed.
+# Approved by the user 2026-12-15: this is a contract text change to the meaning of a response field.
+# Version 1.0.6 (2026-12-15, owner decision 2026-12-15): the Waitress transport ceiling (16 MiB, 16,777,216 bytes) is a
+# known exception to BR-27 and AC-29. A body at or above the ceiling is refused by the server with its own plain-text 413
+# before the application runs; it is not an application response and is not a status code of any path. Stated in the upload
+# and replacement descriptions and in info.description. Text only. No status code, path, enum value or required field changed.
+# Version 1.0.5 (2026-12-15, REQ-002 BR-27 and AC-29, owner decision 2026-12-15): text only. A request body above
+# 14,000,000 bytes is refused with 400 VALIDATION_FAILED, detail FILE_TOO_LARGE, on contentBase64, before the JSON is
+# parsed, nothing changed, even when the decoded file is within 10,000,000 bytes. The Waitress ceiling conflict for bodies
+# at or above that ceiling is an open owner item (design section 10). No status code, path, enum value or required field changed.
+# Version 1.0.4 (2026-12-15, owner decisions of 2026-12-15, second set): the replacement's empty, blank or null name
+# is 400 VALIDATION_FAILED on name, detail INVALID, nothing changed (OQ-081 f); a BLOCKED selectedUserId is 400 NOT_SELECTABLE
+# on selectedUserId (OQ-082 b); maxLength removed from contentBase64 on upload and replacement, so the application gives
+# 400 FILE_TOO_LARGE on contentBase64 for an encoded length above 13,333,336 characters (OQ-119). OQ-081 g confirmed (no change).
+# No status code, path, enum value or required field changed.
+# Version 1.0.3 (2026-12-15, owner decisions of 2026-12-15): minLength removed from the request fields name and fileName;
+# PATCH with an empty name is INVALID on name; NOT_SELECTABLE for a refused selection (OQ-120); the list's next page is older
+# (OQ-121); spaces (U+0020) at the start and end are removed; other whitespace characters are kept (OQ-122); USER on an admin-only action gets 403 ACCESS_DENIED (OQ-123).
+# No status code, path, enum value or required field changed.
+# Version 1.0.2 (2026-12-14, owner decision on the photo name rules): text only, no schema or status code change.
+# Revision 5 of the design changed the name rules in the descriptions (fileName base name, refused characters, null name).
+# Version 1.0.1 (2026-12-10, owner approval) changed the name rules (fileName, truncation to 128 characters) and the
+# body size text. Revision 3 (2026-12-01) changed only the description of the upload operation.
+# REQ-002 is still Draft in the requirements folder; open items are in the design, section 10.
+openapi: 3.0.3
+info:
+  title: Good Neighbors photo-service API
+  version: 1.0.9
+  description: |
+    REST API of the photo-service (REQ-002, Photo Sharing). Accepted by owner 2026-12-01.
+    Revision 1.0.9 (2026-12-15, OQ-153, REQ-002 BR-27 and AC-29, owner decision, approved by the user). The transport
+    ceiling of the server is 16 MiB, 16,777,216 bytes. A body of 16,777,216 bytes or more is refused by the server with its
+    own plain-text 413, a known exception to BR-27 and AC-29. Bodies from 14,000,000 bytes up to 16,777,215 bytes inclusive
+    keep 400 FILE_TOO_LARGE on contentBase64. Text only. No status code, path, enum value or required field changed.
+    Revision 1.0.8 (2026-12-15, OQ-122, REQ-002 BR-22 (m), owner decision, approved by the user). In name, and in the
+    name taken from fileName, spaces (U+0020) at the start and end are removed; other whitespace characters are kept.
+    A blank name is a value that is empty after removing U+0020 spaces only. A name made only of U+00A0 (no-break space)
+    is not blank and is accepted. Tab and the other control characters are refused as INVALID on the field. Codes are
+    unchanged: upload gives REQUIRED on name for an empty or blank name; PATCH and the replacement give INVALID on name.
+    Text only. No status code, path, enum value or required field changed.
+    Revision 1.0.7 (2026-12-15, REQ-002 BR-11, OQ-151, owner decision). sizeBytes is the size of the uploaded file, before
+    metadata is removed (BR-25), on upload and on replacement. It is not the size of the stored file, which can be smaller.
+    Text only. No status code, path, enum value or required field changed. Approved by the user 2026-12-15.
+    Revision 1.0.6 (2026-12-15, owner decision 2026-12-15). The Waitress transport ceiling is a known exception to BR-27
+    and AC-29: a request body of 16,777,216 bytes (16 MiB) or more is refused by the server with its own plain-text 413
+    before the application runs, not with 400 FILE_TOO_LARGE. This is not an application response and is not a status code
+    of any operation in this contract. Text only. No status code, path, enum value or required field changed.
+    Revision 1.0.5 (2026-12-15, REQ-002 BR-27 and AC-29, owner decision). A request body larger than 14,000,000 bytes on
+    upload or replacement is refused with 400 VALIDATION_FAILED, detail FILE_TOO_LARGE, on contentBase64. The check runs
+    before the JSON is parsed, nothing is stored or changed, and it applies even when the decoded file is within 10,000,000
+    bytes (BR-11, AC-12). Text only. No status code, path, enum value or required field changed.
+    Revision 1.0.4 (2026-12-15, owner decisions, second set). The replacement (PUT .../file) refuses an empty, blank or null name with 400 VALIDATION_FAILED on name, detail INVALID, the same as PATCH; a refused request changes nothing (OQ-081 f).
+    A BLOCKED account cannot be selected: 400 NOT_SELECTABLE on selectedUserId, the same as for a missing or ADMIN account (OQ-082 b).
+    The maxLength on contentBase64 is removed from the upload and replacement schemas, so the schema does not refuse a long encoded
+    text; the application refuses an encoded length above 13,333,336 characters with 400 VALIDATION_FAILED, detail FILE_TOO_LARGE,
+    on contentBase64 (OQ-119). OQ-081 g is confirmed: PATCH with an empty name is INVALID on name (no change). No status code,
+    path, enum value or required field changed.
+    Revision 1.0.3 (2026-12-15, owner decisions). Empty names: the schemas of name and fileName no longer set minLength: 1
+    on the request fields (PhotoCreateRequest, PhotoUpdateRequest, PhotoFileReplaceRequest). The response field PhotoBase.name
+    keeps minLength: 1. So an empty value reaches the rules of section 5.9 and gets the code those rules give. On upload,
+    an empty name, or an empty fileName with name absent, is 400 VALIDATION_FAILED on name with detail REQUIRED, never on
+    fileName from the schema. On PATCH, an empty name (an empty string, or a blank name) is 400
+    VALIDATION_FAILED on name with detail INVALID (name null is also INVALID). The rules of the replacement's empty name
+    are open (OQ-081 f). A refused selection (a missing account, or an ADMIN account) is 400 NOT_SELECTABLE on selectedUserId
+    (OQ-120). In the list, nextCursor leads to older photos (OQ-121). In name, and in the name taken from fileName, spaces (U+0020) at the start and end are removed; other whitespace characters are kept (OQ-122). A USER calling an ADMIN-only action gets 403 ACCESS_DENIED (OQ-123). No status
+    code, path, enum value or required field changed.
+    Revision 1.0.2 (2026-12-14, owner decision): the photo name rules are stated in full. name and fileName are text. A lone
+    surrogate or a control character (U+0000 to U+001F, U+007F) in name or fileName is refused with 400 VALIDATION_FAILED on
+    that field (detail INVALID); nothing is stored. A valid name takes precedence, but an invalid fileName is still refused on
+    fileName. When name is absent, the name is the base name of fileName (after the last "/" or "\", without its extension),
+    with spaces (U+0020) at the start and end removed, and truncated to 128; an empty result, including an empty fileName, is 400 REQUIRED on name (the name rule
+    applies first). name: null is refused (INVALID on name), with no fallback to fileName. A replacement of the file
+    (PUT /api/v1/photos/{photoId}/file) without name keeps the stored name. The name is never used as a path on disk.
+    No schema or status code changed. OQ-081 is closed by the owner (2026-12-14): the three points of part (e) are as stated here
+    (a non-string fileName with name absent is refused on fileName; a blank name with a valid fileName is REQUIRED on
+    name, with no fallback; name null on PATCH and on the replacement is refused, INVALID on name); a valid name on a replacement
+    becomes the photo name; name is truncated to 128 on PATCH and on the replacement.
+    Revision 1.0.1 (2026-12-10, owner approved): a photo name longer than 128 characters is truncated to 128 (BR-22, AC-26),
+    not refused, so TOO_LONG is no longer returned for name. On upload, name is taken from fileName (file name without its
+    extension) when name is absent; fileName is a new optional request field. Request bodies above 14,000,000 bytes get
+    400 FILE_TOO_LARGE on contentBase64. The server's own body limit is 16 MiB: a body of 16 777 216 bytes or more (16 MiB) and larger is refused by the server with its own plain-text 413, a known exception (BR-27, AC-29, OQ-153). The application's
+    answers apply to bodies below that size. A body at or above it gets the server's plain-text 413 (known exception,
+    revision 1.0.6); this is the only 413 and it is not listed as a response below.
+    Conventions: docs/architecture/overview.md (error body, status codes). Only the confirmed status code
+    set is used: 200, 201, 400, 401, 403, 404, 405, 409, 415, 500, 503 (OQ-037). There is no 204. The plain-text 413 of the transport ceiling (known exception, above) is not part of that set.
+    All bodies are JSON (ADR-0001). File content is base64 text inside JSON (ADR-0008).
+    Tokens are validated by calling GET /api/v1/users/me on user-service (ADR-0007, overview section 4).
+    Unknown fields in a request body are ignored (overview 3.2). Unknown query parameters are ignored.
+    A malformed photo ID (not a UUID) is 404 PHOTO_NOT_FOUND for every role, after authentication.
+    A USER who asks for a well-formed photo ID that is not selected to them gets 403, whether or not the photo exists.
+servers:
+  - url: http://localhost:8002
+    description: Local development (proposed port)
+security:
+  - bearerAuth: []
+tags:
+  - name: Photos
+  - name: Likes
+  - name: System
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      security: []
+      summary: Health check (ASSUMPTION, as in user-service)
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/photos:
+    get:
+      tags: [Photos]
+      operationId: listPhotos
+      summary: List the photos visible to the caller, newest first, 10 per page
+      description: |
+        USER: photos whose selectedUserId is the caller (BR-6). ADMIN: photos the caller uploaded (BR-4).
+        Order: uploadedAt descending, then id descending (BR-15). Page size is 10 (BR-16). No limit parameter.
+        Keyset cursor: nextCursor is null on the last page (BR-17: no wrap-around). nextCursor leads to OLDER photos: the next
+        page holds the photos uploaded before the last item of this page (OQ-121, owner decision 2026-12-15).
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from a previous nextCursor.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page of photos (AC-4, AC-5, AC-15).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags: [Photos]
+      operationId: uploadPhoto
+      summary: Upload a photo (ADMIN only)
+      description: |
+        ADMIN only (BR-2). A USER token gets 403 before the body is read (AC-2).
+        A body of 16,777,216 bytes (16 MiB) or more is refused by the server with a plain-text 413 before this rule applies
+        (known exception to BR-27 and AC-29, owner decision 2026-12-15). That 413 is not an application response.
+        Order of checks: authentication (401), role (403), request body size (400 FILE_TOO_LARGE on contentBase64 for a body
+        above 14,000,000 bytes, before the JSON is parsed; BR-27, AC-29), the body fields (400), selectedUserId existence and
+        role (400 NOT_SELECTABLE, AC-13), then the file is stored. Nothing is stored when any check fails (AC-12, AC-29).
+        Format is checked by magic bytes, JPEG or PNG only. Size at most 10,000,000 bytes, checked on the uploaded bytes (BR-11, AC-12).
+        A refused file gets 400 with detail UNSUPPORTED_FILE_FORMAT or FILE_TOO_LARGE on contentBase64 (ADR-0008).
+        All metadata is removed from every JPEG and every PNG before the file is stored (owner decision Q13, 2026-12-01; design section 5.7).
+        JPEG: EXIF (including GPS location), XMP, IPTC (APP13), comments and all other application segments are removed; the JFIF header and the ICC colour profile are kept.
+        PNG: text chunks, eXIf, tIME, pHYs and every other ancillary chunk are removed; tRNS and the colour chunks gAMA, cHRM, sRGB, iCCP and sBIT are kept.
+        A damaged JPEG or PNG is refused with 400 (ADR-0008, design section 5.7).
+        sizeBytes is the size of the uploaded file, before that removal (BR-11, OQ-151); it is not the size of the stored file.
+        Name (BR-22, AC-23, AC-26; owner decision 2026-12-14, design section 5.9):
+        1. name and fileName are text. A lone surrogate or a control character (U+0000 to U+001F, U+007F) in either field is
+           refused with 400 VALIDATION_FAILED on that field (detail INVALID). Nothing is stored.
+        2. name present and a string: it is the name. If fileName is also sent and is not a string, is blank, or has a refused character, the request is refused with 400 VALIDATION_FAILED on fileName, even though name is valid. A blank name gives REQUIRED on name, with no fallback to fileName (OQ-081 e, answer 1).
+        3. name null: refused with 400 VALIDATION_FAILED on name (detail INVALID), even when fileName is valid. fileName is
+           not used as a fallback. On PATCH and on the replacement, name null is refused the same way (OQ-081 e, answer 1).
+        4. name absent: the name is the base name of fileName. Take the part after the last "/" or "\" (both separate path
+           segments; the path before it is dropped). Remove the extension: the part from the last dot of that base name,
+           including the dot. Remove the spaces (U+0020) at the start and end, then truncate to 128 characters. Examples: "dir.v2/photo.jpg" gives "photo";
+           "C:\photos.v2\beach.png" gives "beach"; "holiday/beach" gives "beach". "", "dir/", "///" and "dir.v2/.jpg" give an
+           empty name: 400 VALIDATION_FAILED on name (detail REQUIRED). This is the answer when name is absent, even though
+           the schema of fileName has minLength 1 (owner decision 2026-12-14, OQ-081 d). A fileName that is not a string, with name absent, is refused with 400 VALIDATION_FAILED on fileName (OQ-081 e, answer 1).
+        5. Neither name nor fileName gets 400 VALIDATION_FAILED on name (detail REQUIRED) (AC-23).
+        6. A name longer than 128 characters is truncated to 128 characters (AC-26); it is never refused for its length.
+        7. In name, and in the name taken from fileName, spaces (U+0020) at the start and end are removed; other whitespace characters are kept, before the empty check and the truncation (OQ-122, owner decision 2026-12-15).
+        The name is never used as a path on disk (ADR-0008 storage keys).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoCreateRequest'
+      responses:
+        '201':
+          description: Photo stored (AC-1, AC-22). Returns the ADMIN view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          description: |
+            VALIDATION_FAILED. Malformed body; neither name nor fileName (REQUIRED on name); a blank name, or an empty base name of fileName, or an empty fileName with name absent (REQUIRED on name; the name rule
+            applies first); name null (INVALID on name); a lone surrogate or
+            control character in name or fileName (INVALID on that field); a fileName that is not a string, blank, or has a refused character while name is valid (INVALID on fileName); a fileName that is not a string while name is absent (VALIDATION_FAILED on fileName). Nothing is stored in these cases. A selectedUserId that is missing, an ADMIN account or a BLOCKED account: 400 NOT_SELECTABLE on selectedUserId (AC-13, OQ-120, OQ-082 b; owner decisions 2026-12-15).
+            A refused file gets a detail code on contentBase64, and nothing is stored (AC-12, AC-25): UNSUPPORTED_FILE_FORMAT
+            (not a JPEG or PNG, or a damaged one), or FILE_TOO_LARGE (more than 10,000,000 bytes, an encoded contentBase64 longer than 13,333,336 characters (OQ-119), or a request body above
+            14,000,000 bytes (BR-27, AC-29), which is refused even when the decoded file is within 10,000,000 bytes). A name longer than 128 characters is not refused; it is truncated (AC-26).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhoto
+      summary: View one photo (BR-7)
+      description: |
+        Visible to the uploader ADMIN (ADMIN view) and to the selected USER (USER view). Another USER: 403 (AC-7).
+        Another ADMIN: 403 (BR-4). Well-formed unknown ID: 404 for ADMIN, 403 for USER.
+      responses:
+        '200':
+          description: The photo, in the view of the caller's role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags: [Photos]
+      operationId: updatePhoto
+      summary: Change the name or the selected user (ADMIN uploader only)
+      description: |
+        selectedUserId set to a USER account changes the selected user (AC-14). selectedUserId null removes the
+        selected user; this is how access is revoked (BR-12, AC-21) [ASSUMPTION, OQ-082 a].
+        When the selected user is changed or access is revoked, all likes on the photo are deleted in the same
+        transaction (owner decision Q9). The place in the order does not change [PROPOSAL, OQ-069 order].
+        A USER gets 403 (AC-18). Another ADMIN gets 403. A USER calling this admin-only action gets 403 ACCESS_DENIED (OQ-123).
+        An empty name (an empty string, or a blank name) is refused with 400 VALIDATION_FAILED on name, detail
+        INVALID (owner decision 2026-12-15). Upload differs: an empty name there is REQUIRED. A selectedUserId that is missing
+        an ADMIN account or a BLOCKED account is refused with 400 NOT_SELECTABLE on selectedUserId (OQ-120, OQ-082 b).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoUpdateRequest'
+      responses:
+        '200':
+          description: Updated photo (ADMIN view).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          description: |
+            VALIDATION_FAILED. Empty body (NO_UPDATABLE_FIELD on body). name null (INVALID on name). An empty name, or a blank name (INVALID on name, owner decision 2026-12-15). A lone surrogate or control character in name
+            (INVALID on name). A selectedUserId that is missing, an ADMIN account or a BLOCKED account (NOT_SELECTABLE on selectedUserId, OQ-120, OQ-082 b).
+            Nothing is changed in these cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Photos]
+      operationId: deletePhoto
+      summary: Delete a photo and its likes (ADMIN uploader only)
+      description: The photo is no longer visible to anyone, and its likes are deleted (BR-23, AC-19).
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/content:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhotoContent
+      summary: Get the photo file as base64 inside JSON
+      description: Same visibility as GET /photos/{photoId}. The only call that returns file content (ADR-0008).
+      responses:
+        '200':
+          description: File content.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/file:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    put:
+      tags: [Photos]
+      operationId: replacePhotoFile
+      summary: Replace the file of a photo (ADMIN uploader only)
+      description: |
+        A body of 16,777,216 bytes (16 MiB) or more is refused by the server with a plain-text 413 before this rule applies
+        (known exception to BR-27 and AC-29, owner decision 2026-12-15). That 413 is not an application response.
+        The new file must meet BR-11 (AC-20). sizeBytes of the photo becomes the size of the new uploaded file, before metadata removal (BR-11, OQ-151). EXIF metadata is removed from a JPEG, as on upload (owner decision Q13).
+        All likes of the photo are deleted in the same transaction (owner decision Q9). The selected user and the
+        place in the order are kept. The stored name is kept when name is absent; the name of the new file is never
+        used (owner decision 2026-12-14, OQ-081 c). A name sent is checked, has the spaces (U+0020) at its start and end removed, and is truncated to 128, and replaces the stored name when it is valid (BR-22 (h); OQ-081 e, answers 2 and 3). An empty, blank or null name is refused with 400 VALIDATION_FAILED on name, detail INVALID, the same as PATCH (OQ-081 f, owner decision 2026-12-15). A refused request changes nothing: the photo, its name and its likes stay unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoFileReplaceRequest'
+      responses:
+        '200':
+          description: Replaced (ADMIN view).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoForAdmin'
+        '400':
+          description: |
+            VALIDATION_FAILED. Malformed body or a field that is not valid. name empty (an empty string, or a blank name) or name null: 400 VALIDATION_FAILED on name, detail INVALID (OQ-081 f, owner decision
+            2026-12-15). A lone surrogate or control character in name (INVALID on name). A refused contentBase64: UNSUPPORTED_FILE_FORMAT
+            (not a JPEG or PNG, or a damaged one), or FILE_TOO_LARGE on contentBase64 (more than 10,000,000 bytes, an encoded
+            length above 13,333,336 characters, or a request body above 14,000,000 bytes, even when the decoded file is within
+            10,000,000 bytes (BR-27, AC-29; OQ-119)). A refused request changes nothing:
+            the photo, its name, its file and its likes stay unchanged (AC-20).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/neighbours:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Photos]
+      operationId: getPhotoNeighbours
+      summary: The photos before and after this one in the caller's order (BR-7, BR-17)
+      description: |
+        previous is the photo before this one in the order (newer); next is the one after it (older).
+        Both are taken from the caller's visible set. null when there is none (AC-16). Never wraps.
+      responses:
+        '200':
+          description: Neighbours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Neighbours'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/likes:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    get:
+      tags: [Likes]
+      operationId: getPhotoLikeCount
+      summary: The like count of a photo (ADMIN uploader only, BR-20)
+      description: The count only. Who liked the photo is not shown (out of scope, REQ-002).
+      responses:
+        '200':
+          description: Like count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photos/{photoId}/likes/me:
+    parameters:
+      - $ref: '#/components/parameters/PhotoId'
+    put:
+      tags: [Likes]
+      operationId: likePhoto
+      summary: Like a photo (selected USER only; idempotent)
+      description: |
+        201 when a like is recorded; 200 when the caller had already liked it (BR-18, AC-8, AC-9).
+        A BLOCKED caller gets 401 (AC-11). A caller who is not the selected user gets 403 (AC-7). ADMIN gets 403.
+      responses:
+        '200':
+          description: The like already existed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '201':
+          description: The like was recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Likes]
+      operationId: unlikePhoto
+      summary: Remove the caller's like (selected USER only; idempotent)
+      description: 200 whether or not a like existed (BR-19, AC-10).
+      responses:
+        '200':
+          description: The like is removed (or was absent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/photo-likes:
+    get:
+      tags: [Likes]
+      operationId: listLikedPhotosOfUser
+      summary: Names of the photos a user liked, among the caller's uploads (ADMIN only, BR-20, AC-17)
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          description: The USER account whose likes are listed.
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: One page (10 per page, same cursor rules as the photo list).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikedPhotoPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque token from user-service POST /api/v1/sessions. Validated by user-service (ADR-0003).
+
+  parameters:
+    PhotoId:
+      name: photoId
+      in: path
+      required: true
+      description: Photo UUID. A malformed value is 404 PHOTO_NOT_FOUND.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationFailed:
+      description: |
+        Malformed body or invalid field (VALIDATION_FAILED). A text field (name, fileName) that contains a lone surrogate
+        or a control character (U+0000 to U+001F, U+007F) is refused with detail INVALID on that field; nothing is stored
+        (owner decision 2026-12-14).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: No token, invalid, expired or BLOCKED token (AUTHENTICATION_REQUIRED or AUTHENTICATION_FAILED).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: |
+        Authenticated, but not allowed for this role or selection (ACCESS_DENIED). A USER calling an ADMIN-only action (upload,
+        PATCH, replacement, delete, like count, liked photos of a user) gets 403 ACCESS_DENIED and nothing is changed
+        (OQ-123, owner decision 2026-12-15).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PhotoNotFound:
+      description: The photo does not exist, or the ID is malformed (PHOTO_NOT_FOUND).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: The request Content-Type is not application/json (UNSUPPORTED_MEDIA_TYPE, OQ-046).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: user-service could not be reached in time, or the database is busy (SERVICE_UNAVAILABLE).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - AUTHENTICATION_REQUIRED
+                - AUTHENTICATION_FAILED
+                - ACCESS_DENIED
+                - PHOTO_NOT_FOUND
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - UNSUPPORTED_MEDIA_TYPE
+                - SERVICE_UNAVAILABLE
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+            requestId:
+              type: string
+    ErrorDetail:
+      type: object
+      required: [field, code, message]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+          enum:
+            - REQUIRED
+            - INVALID
+            - TOO_LONG
+            - UNSUPPORTED_FILE_FORMAT
+            - FILE_TOO_LARGE
+            - NOT_SELECTABLE
+            - NO_UPDATABLE_FIELD
+        message:
+          type: string
+          description: Never contains file content, a token or a password.
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    DeletedResult:
+      type: object
+      required: [id, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          enum: [true]
+
+    PhotoBase:
+      type: object
+      required: [id, name, contentType, sizeBytes, uploadedAt, selectedUserId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Required. 1 to 128 characters after the spaces (U+0020) at the start and end are removed (OQ-081 b; the 128 limit is owner-stated).
+          minLength: 1
+          maxLength: 128
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png]
+        sizeBytes:
+          type: integer
+          description: Size in bytes of the uploaded file, before metadata is removed (BR-11, OQ-151). Set on upload and on replacement. It is not the size of the stored file.
+          minimum: 1
+          maximum: 10000000
+        uploadedAt:
+          type: string
+          format: date-time
+          description: UTC, ISO 8601 with Z. Order key (BR-15).
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: The USER account the photo is shown to, or null (BR-13).
+    Photo:
+      description: |
+        The view depends on the caller. USER view: likedByMe is present. ADMIN view (the uploader): uploadedByUserId
+        and likeCount are present. Fields that do not apply to the caller are not in the body.
+      allOf:
+        - $ref: '#/components/schemas/PhotoBase'
+        - type: object
+          properties:
+            likedByMe:
+              type: boolean
+            uploadedByUserId:
+              type: string
+              format: uuid
+            likeCount:
+              type: integer
+              minimum: 0
+    PhotoForAdmin:
+      allOf:
+        - $ref: '#/components/schemas/PhotoBase'
+        - type: object
+          required: [uploadedByUserId, likeCount]
+          properties:
+            uploadedByUserId:
+              type: string
+              format: uuid
+            likeCount:
+              type: integer
+              minimum: 0
+    PhotoPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Photo'
+        nextCursor:
+          type: string
+          nullable: true
+    Neighbours:
+      type: object
+      required: [previous, next]
+      properties:
+        previous:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Photo'
+        next:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Photo'
+    PhotoContent:
+      type: object
+      required: [contentBase64, contentType]
+      properties:
+        contentBase64:
+          type: string
+          description: Standard base64 of the file bytes.
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png]
+    PhotoCreateRequest:
+      type: object
+      required: [contentBase64]
+      description: |
+        Unknown fields are ignored. Either name or fileName is required (AC-23). When both are sent, name is used, but
+        fileName is still checked: an invalid fileName is refused with 400 on fileName (owner decision 2026-12-14).
+        Text rules for name and fileName: a lone surrogate or a control character is refused with 400 on that field
+        (INVALID). name null is refused (INVALID on name) with no fallback to fileName.
+        Precedence when name is absent: the name rule applies first. An empty fileName ("") gives 400 REQUIRED on name,
+        not a fileName error, even though fileName has minLength 1 (owner decision 2026-12-14, OQ-081 d).
+        Examples of the name taken from fileName (no name sent): "dir.v2/photo.jpg" gives "photo"; "C:\photos.v2\beach.png"
+        gives "beach"; "holiday/beach" gives "beach"; "", "dir/", "///" and "dir.v2/.jpg" give REQUIRED on name.
+      anyOf:
+        - required: [name]
+        - required: [fileName]
+      properties:
+        name:
+          type: string
+          description: |
+            Optional when fileName is sent. Spaces (U+0020) at the start and end are removed; other whitespace characters are kept. Longer than 128 characters is truncated to 128 (AC-26). Text: a lone
+            surrogate or a control character is refused (INVALID on name). null is refused (INVALID on name). A blank name gives REQUIRED on name, with no fallback to fileName (OQ-081 e, answer 1).
+        fileName:
+          type: string
+          description: |
+            The client's file name, with any path and its extension (BR-22). Used as the name only when name is absent:
+            the name is the part after the last "/" or "\" (both separate path segments), without the extension (the part
+            from the last dot of that base name, including the dot), with the spaces (U+0020) at the start and end removed, and truncated to 128 characters. An empty
+            result gives REQUIRED on name. Precedence when name is absent: the name rule applies first, so an empty
+            fileName gives REQUIRED on name (the minLength of this property does not change the field reported; owner
+            decision 2026-12-14). A lone surrogate or a control character is refused (INVALID on fileName); when
+            name is valid, a blank or refused fileName is still refused on fileName. A fileName that is not a string, with name absent, is refused on fileName (OQ-081 e, answer 1). Never used as a path (ADR-0008).
+        contentBase64:
+          type: string
+          description: |
+            Standard base64 of a JPEG or PNG file of at most 10,000,000 bytes (ADR-0008). No maxLength in the schema (OQ-119,
+            owner decision 2026-12-15): a longer encoded text is not refused by the schema. The application refuses an encoded
+            length above 13,333,336 characters, and a decoded file above 10,000,000 bytes, with 400 VALIDATION_FAILED, detail
+            FILE_TOO_LARGE, on contentBase64. A request body above 14,000,000 bytes is refused with the same code whatever the
+            decoded size (BR-27, AC-29). A refused file is never stored.
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional. A USER account. May be set later (BR-13, AC-22). A missing, ADMIN or BLOCKED account is refused with 400 NOT_SELECTABLE on selectedUserId (OQ-120, OQ-082 b).
+    PhotoUpdateRequest:
+      type: object
+      minProperties: 1
+      description: At least one of name or selectedUserId is required; otherwise 400 with detail NO_UPDATABLE_FIELD on field body. Unknown fields are ignored. A name longer than 128 characters is truncated to 128 (AC-26). name null is refused (400 VALIDATION_FAILED, INVALID on name), with no fallback (OQ-081 e, answer 1).
+      properties:
+        name:
+          type: string
+          description: Text. A lone surrogate or a control character is refused (400 VALIDATION_FAILED, INVALID on name). Longer than 128 characters is truncated to 128 (AC-26; owner answer 2026-12-14, OQ-081 e, answer 3). Spaces (U+0020) at the start and end are removed; other whitespace characters are kept (OQ-122). null is refused (INVALID on name). An empty string, or a blank name, is refused with 400 VALIDATION_FAILED on name, detail INVALID (owner decision 2026-12-15). This differs from upload, where an empty name is REQUIRED.
+        selectedUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional. A USER account that exists. A missing account, an ADMIN account or a BLOCKED account is refused with 400 NOT_SELECTABLE on selectedUserId (OQ-120, OQ-082 b). null removes the selected user (BR-12, AC-21; OQ-082 a).
+    PhotoFileReplaceRequest:
+      type: object
+      required: [contentBase64]
+      description: Unknown fields are ignored.
+      properties:
+        contentBase64:
+          type: string
+          description: |
+            Standard base64 of the new JPEG or PNG file. No maxLength in the schema (OQ-119, owner decision 2026-12-15); an encoded
+            length above 13,333,336 characters, or a decoded file above 10,000,000 bytes, gets 400 VALIDATION_FAILED, detail
+            FILE_TOO_LARGE, on contentBase64, and nothing changes. A request body above 14,000,000 bytes gets the same 400 and
+            the same detail, before the JSON is parsed, even when the decoded file is within 10,000,000 bytes (BR-27, AC-29).
+        name:
+          type: string
+          description: |
+            Optional; when absent the stored name is kept (owner decision 2026-12-14, OQ-081 c). When present, the spaces (U+0020) at its start and end are removed, other whitespace characters are kept, and it is truncated to 128 characters (OQ-122, OQ-081 e answer 3). An empty or blank value is refused with 400
+            VALIDATION_FAILED on name, code INVALID; null is refused the same way (OQ-081 f, owner decision 2026-12-15, and
+            OQ-081 e answer 1). A refused request changes nothing. A lone surrogate or a control character is refused (INVALID on
+            name). A valid name replaces the stored name (OQ-081 e, answer 2).
+    LikeState:
+      type: object
+      required: [photoId, liked]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        liked:
+          type: boolean
+    LikeCount:
+      type: object
+      required: [photoId, likeCount]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        likeCount:
+          type: integer
+          minimum: 0
+    LikedPhotoItem:
+      type: object
+      required: [photoId, name]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    LikedPhotoPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/LikedPhotoItem'
+        nextCursor:
+          type: string
+          nullable: true

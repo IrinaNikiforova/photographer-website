@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ t('sign_in.title') }}{% endblock %}
+{% block content %}
+<section class="auth-grid">
+  <div class="auth-card">
+    <h1>{{ t('sign_in.title') }}</h1>
+    {% if error_keys %}
+    <ul class="errors" role="alert">
+      {% for key in error_keys %}<li>{{ t(key) }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="{{ url_for('pages.sign_in', lang=lang) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="sign-in-email">{{ t('sign_in.email') }}</label>
+        <input id="sign-in-email" name="email" type="email" autocomplete="username" maxlength="254" value="{{ email }}" required>
+      </div>
+      <div class="field">
+        <label for="sign-in-password">{{ t('sign_in.password') }}</label>
+        <input id="sign-in-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      </div>
+      <button type="submit" class="button-primary">{{ t('sign_in.submit') }}</button>
+    </form>
+    <p class="muted center">{{ t('sign_in.forgot') }}</p>
+  </div>
+  <div class="auth-card">
+    <h2>{{ t('register.title') }}</h2>
+    {% with values = {} %}
+    {% include "_register_form.html" %}
+    {% endwith %}
+  </div>
+</section>
+{% endblock %}

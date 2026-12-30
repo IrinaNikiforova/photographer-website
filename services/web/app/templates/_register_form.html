@@ -1,0 +1,30 @@
+{# Registration form, shared by the register page and the Sign in and register page (REQ-004 AC-11, BUG-001).
+   Both pages post to the same handler, pages.register, so the validation and the messages are the same.
+   Each label sits in a .field wrapper so that the label stacks above its input (layout only). #}
+<form method="post" action="{{ url_for('pages.register', lang=lang) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field-row">
+    <div class="field">
+      <label for="register-first-name">{{ t('register.first_name') }}</label>
+      <input id="register-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="100" value="{{ values.firstName }}" required>
+    </div>
+    <div class="field">
+      <label for="register-last-name">{{ t('register.last_name') }}</label>
+      <input id="register-last-name" name="lastName" type="text" autocomplete="family-name" maxlength="100" value="{{ values.lastName }}" required>
+    </div>
+  </div>
+  <div class="field">
+    <label for="register-date-of-birth">{{ t('register.date_of_birth') }}</label>
+    <input id="register-date-of-birth" name="dateOfBirth" type="date" value="{{ values.dateOfBirth }}" required>
+  </div>
+  <div class="field">
+    <label for="register-email">{{ t('register.email') }}</label>
+    <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ values.email }}" required>
+  </div>
+  <div class="field">
+    <label for="register-password">{{ t('register.password') }}</label>
+    <input id="register-password" name="password" type="password" autocomplete="new-password" maxlength="10" aria-describedby="register-password-hint" required>
+    <p id="register-password-hint" class="hint">{{ t('register.password_hint') }}</p>
+  </div>
+  <button type="submit" class="button-primary">{{ t('register.submit') }}</button>
+</form>
